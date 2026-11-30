@@ -19,6 +19,8 @@ const deltaClass = (n: number) => (n > 0 ? "up" : n < 0 ? "down" : "flat");
 
 export default function Dashboard({ theme, showSwitcher = true }: { theme: Theme; showSwitcher?: boolean }) {
   const [slug, setSlug] = useState(films[0].slug);
+  const [view, setView] = useState<"posters" | "table">("posters");
+  const slateStyle = theme.full ? view : theme.slateStyle;
   const film = films.find((f) => f.slug === slug)!;
   const totalOpening = films.reduce(
     (acc, f) => [acc[0] + f.openingForecastCr[0], acc[1] + f.openingForecastCr[1]] as [number, number],
@@ -29,6 +31,7 @@ export default function Dashboard({ theme, showSwitcher = true }: { theme: Theme
 
   return (
     <div className={`mp-root theme-${theme.id}`}>
+      <div className="mp-sheet">
       <header className="mp-top">
         <div className="mp-brand">
           <span className="mp-logo" aria-hidden>
@@ -49,12 +52,17 @@ export default function Dashboard({ theme, showSwitcher = true }: { theme: Theme
       </header>
 
       <section className="mp-hero">
-        <p className="mp-eyebrow">Week of 30 Nov 2026 · 5 releases tracked across 5 languages</p>
-        <h1>Know which film is catching fire before Friday does.</h1>
-        <p className="mp-lede">
-          Buzz, opening-weekend forecasts and campaign moves for Hindi and regional releases, refreshed daily.
-        </p>
+        <div className="mp-hero-copy">
+          <p className="mp-eyebrow">Week of 30 Nov 2026 · 5 releases tracked across 5 languages</p>
+          <h1>Know which film is catching fire before Friday does.</h1>
+          <p className="mp-lede">
+            Buzz, opening-weekend forecasts and campaign moves for Hindi and regional releases, refreshed daily.
+          </p>
+        </div>
+        {theme.full && <p className="mp-hero-word" aria-hidden>Pulse</p>}
       </section>
+
+      {theme.full && <Premiere film={films[0]} />}
 
       <section className="mp-kpis" aria-label="Headline numbers">
         <div className="mp-kpi">
@@ -79,13 +87,19 @@ export default function Dashboard({ theme, showSwitcher = true }: { theme: Theme
         </div>
       </section>
 
-      <section id="slate" className={`mp-slate slate-${theme.slateStyle}`} aria-labelledby="slate-h">
+      <section id="slate" className={`mp-slate slate-${slateStyle}`} aria-labelledby="slate-h">
         <div className="mp-section-head">
           <h2 id="slate-h">Release slate</h2>
           <p>Pulse is a 0–100 buzz score from social, search and trailer engagement. Select a film for its spotlight.</p>
+          {theme.full && (
+            <div className="mp-seg" role="group" aria-label="Slate view">
+              <button aria-pressed={view === "posters"} onClick={() => setView("posters")}>Posters</button>
+              <button aria-pressed={view === "table"} onClick={() => setView("table")}>List</button>
+            </div>
+          )}
         </div>
         <div className="mp-slate-head" aria-hidden>
-          <span>Film</span><span>Release</span><span>Pulse</span><span>14-day trend</span><span>Opening forecast</span>
+          <span>Film</span><span>Release</span><span>Pulse</span><span>14-day trend</span><span>Opening forecast</span><span className="mp-head-tags">Tags and categories</span>
         </div>
         <ul className="mp-slate-list">
           {films.map((f) => (
@@ -111,6 +125,10 @@ export default function Dashboard({ theme, showSwitcher = true }: { theme: Theme
                 </span>
                 <span className="mp-film-trend"><Sparkline values={f.pulseHistory} label={`${f.title} Pulse over 14 days`} /></span>
                 <span className="mp-film-forecast">{formatCr(f.openingForecastCr)}</span>
+                <span className="mp-film-tags" aria-hidden>
+                  <i className={`mp-dot ${deltaClass(f.pulseDelta)}`} />
+                  <em>{f.language}</em><em>{f.genre}</em>
+                </span>
               </button>
             </li>
           ))}
@@ -163,7 +181,27 @@ export default function Dashboard({ theme, showSwitcher = true }: { theme: Theme
         <span>MoviePulse demo · {theme.name} template</span>
         <span>All films, figures and quotes are fictional sample data.</span>
       </footer>
+      </div>
     </div>
+  );
+}
+
+function Premiere({ film }: { film: Film }) {
+  return (
+    <aside className="mp-premiere" style={{ ["--poster" as string]: film.colour }} aria-label={`Next release: ${film.title}`}>
+      <span className="mp-poster" aria-hidden><span>{film.title}</span></span>
+      <div className="mp-premiere-body">
+        <span className="mp-premiere-tag">Next premiere</span>
+        <span className="mp-premiere-title">{film.title}</span>
+        <span className="mp-premiere-meta">{film.language} · {film.genre} · {formatDate(film.release)}</span>
+        <dl>
+          <div><dt>Days to go</dt><dd>{film.daysToRelease}</dd></div>
+          <div><dt>Pulse</dt><dd>{film.pulse} <small className={deltaClass(film.pulseDelta)}>{delta(film.pulseDelta)}</small></dd></div>
+          <div><dt>Opening</dt><dd>{formatCr(film.openingForecastCr)}</dd></div>
+        </dl>
+        <a className="mp-bracket" href="#spotlight">View details</a>
+      </div>
+    </aside>
   );
 }
 

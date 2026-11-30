@@ -1,4 +1,4 @@
-export type ThemeId = "marquee" | "control-room" | "akhbaar" | "studio";
+export type ThemeId = "studio-archive" | "marquee" | "control-room" | "akhbaar" | "studio";
 
 export type Theme = {
   id: ThemeId;
@@ -8,9 +8,21 @@ export type Theme = {
   fonts: string;
   brandLine: string; // small line beside the logo
   slateStyle: "posters" | "table" | "columns" | "cards";
+  /** Full design: premiere strip and poster/list slate switch. */
+  full?: boolean;
 };
 
 export const themes: Theme[] = [
+  {
+    id: "studio-archive",
+    name: "Studio Archive",
+    tagline: "The main design",
+    mood: "The full Studio dashboard in a Swiss editorial style: paper sheet, giant grotesk type, hairline rules, monochrome posters and a single red signal.",
+    fonts: "Archivo (variable width) + JetBrains Mono",
+    brandLine: "Cinema intelligence · Indian releases",
+    slateStyle: "posters",
+    full: true,
+  },
   {
     id: "marquee",
     name: "Marquee",

@@ -3,6 +3,7 @@ import { themes } from "@/lib/themes";
 
 // Swatches shown on each gallery card, matching the theme variables in app/themes.css.
 const swatches: Record<string, string[]> = {
+  "studio-archive": ["#c2bdb4", "#f2f0eb", "#1b1b1b", "#e1251b"],
   marquee: ["#0e0b09", "#ffb43a", "#f6eee3", "#e0563f"],
   "control-room": ["#0a0f14", "#3ddc97", "#f5c451", "#ff5d6c"],
   akhbaar: ["#f3ead8", "#1c1712", "#b3261e", "#b6a68c"],

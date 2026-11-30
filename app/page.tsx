@@ -1,6 +1,7 @@
-import TemplateGallery from "@/components/TemplateGallery";
+import Dashboard from "@/components/Dashboard";
+import { getTheme } from "@/lib/themes";
 
-// Until a template is chosen, the home page shows the gallery.
+// Studio Archive is the main design. All templates stay available at /templates.
 export default function Home() {
-  return <TemplateGallery />;
+  return <Dashboard theme={getTheme("studio-archive")!} />;
 }

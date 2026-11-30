@@ -10,6 +10,7 @@ import "@fontsource/ibm-plex-sans/600.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/600.css";
 import "@fontsource/rozha-one/400.css";
+import "@fontsource-variable/archivo/wdth.css";
 import "@fontsource/mukta/400.css";
 import "@fontsource/mukta/700.css";
 import "./globals.css";

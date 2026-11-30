@@ -11,7 +11,14 @@
   background: var(--bg); color: var(--ink); font-family: var(--font-body);
   min-height: 100vh; padding: 0 clamp(16px, 4vw, 48px) 48px; line-height: 1.5; font-size: 15px;
 }
-.mp-root > * { max-width: var(--maxw); margin-left: auto; margin-right: auto; }
+.mp-sheet { display: contents; }
+.mp-sheet > * { max-width: var(--maxw); margin-left: auto; margin-right: auto; }
+.mp-film-tags, .mp-slate-head .mp-head-tags, .mp-hero-word { display: none; }
+.mp-seg { display: inline-flex; gap: 4px; }
+.mp-seg button { background: none; border: 1px solid var(--line); color: var(--muted); padding: 5px 12px; border-radius: 99px; font-size: 13px; }
+.mp-seg button[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); }
+.mp-bracket { text-decoration: none; font-size: 12px; font-weight: 700; text-transform: uppercase; }
+.mp-bracket::before { content: "[ "; } .mp-bracket::after { content: " ]"; }
 .mp-root h1, .mp-root h2, .mp-root h3 { font-family: var(--font-display); margin: 0; }
 .mp-root p { margin: 0; }
 .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--muted); }
