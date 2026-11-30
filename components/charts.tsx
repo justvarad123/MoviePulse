@@ -87,7 +87,7 @@ export function SentimentBar({ positive, neutral, negative }: { positive: number
   );
 }
 
-export function CityBars({ cities }: { cities: { city: string; share: number }[] }) {
+export function CityBars({ cities, suffix = "%" }: { cities: { city: string; share: number }[]; suffix?: string }) {
   const max = Math.max(...cities.map((c) => c.share));
   return (
     <ol className="mp-cities">
@@ -95,7 +95,7 @@ export function CityBars({ cities }: { cities: { city: string; share: number }[]
         <li key={c.city}>
           <span className="mp-city-name">{c.city}</span>
           <span className="mp-city-track"><span style={{ width: `${(c.share / max) * 100}%` }} /></span>
-          <span className="mp-city-val">{c.share}%</span>
+          <span className="mp-city-val">{c.share}{suffix}</span>
         </li>
       ))}
     </ol>

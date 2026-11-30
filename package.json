@@ -2,14 +2,22 @@
   "name": "moviepulse",
   "version": "0.1.0",
   "private": true,
-  "description": "MoviePulse — AI cinema intelligence & marketing platform for Indian films (design templates + demo screens)",
+  "description": "MoviePulse \u2014 AI cinema intelligence & marketing platform for Indian films",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx lib/db/migrate.ts",
+    "vercel-build": "tsx lib/db/migrate.ts && next build",
+    "mock-apis": "node scripts/mock-apis.mjs",
+    "refresh": "tsx --conditions=react-server scripts/refresh.mts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@fontsource-variable/archivo": "^5.3.0",
     "@fontsource/big-shoulders-display": "^5.3.0",
     "@fontsource/ibm-plex-sans": "^5.3.0",
@@ -17,17 +25,31 @@
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@fontsource/mukta": "^5.3.0",
     "@fontsource/rozha-one": "^5.3.0",
+    "bcryptjs": "^3.0.3",
+    "drizzle-orm": "^0.45.4",
+    "google-trends-api": "^4.9.2",
     "next": "^15.5.29",
+    "postgres": "^3.4.10",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "sentiment": "^5.0.2",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "typescript": "^5.9.3"
+    "@types/sentiment": "^5.0.4",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "postcss": "^8.5.23"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

@@ -16,6 +16,7 @@ import "@fontsource/mukta/700.css";
 import "./globals.css";
 import "./dashboard.css";
 import "./themes.css";
+import "./app.css";
 
 export const metadata: Metadata = {
   title: "MoviePulse — cinema intelligence for Indian films",
