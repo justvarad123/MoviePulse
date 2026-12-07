@@ -170,23 +170,26 @@ export default async function CampaignsPage({ params }: { params: Promise<{ id: 
 
       <section className="mp-campaign" aria-labelledby="new-h">
         <div className="mp-section-head">
-          <h2 id="new-h">New campaign</h2>
-          <p>Give two campaigns the same A/B group name to compare creatives, thumbnails or copy.</p>
+          <h2 id="new-h">Add a campaign</h2>
+          <p>Every campaign gets a tracking link. Give two campaigns the same A/B group to compare creatives.</p>
         </div>
-        <ActionForm action={createCampaign} submit="Create campaign" reset>
-          <input type="hidden" name="filmId" value={id} />
-          <label className="app-grow"><span>Name</span><input name="name" required maxLength={120} placeholder="Pune college fest takeover" /></label>
-          <label><span>Channel</span><select name="channel">{Object.entries(CHANNELS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}<option value="other">Other</option></select></label>
-          <label><span>City</span><input name="city" list="camp-cities" placeholder="All India" /></label>
-          <label className="app-narrow"><span>Budget ₹L</span><input name="plannedLakh" type="number" step="0.01" min="0" required /></label>
-          {partnersForCampaign.length > 0 && <label><span>Creator / agency</span><select name="partnerId"><option value="">—</option>{partnersForCampaign.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
-          <label className="app-wide"><span>Booking link (destination)</span><input name="destinationUrl" type="url" placeholder="https://… ticketing page for this film and city" /></label>
-          <label><span>A/B group</span><input name="variantGroup" maxLength={60} placeholder="e.g. thumbnail test" /></label>
-          <label className="app-wide"><span>Creative / variant</span><input name="creative" maxLength={300} placeholder="e.g. Thumbnail B: lead actor close-up" /></label>
-          <label className="app-narrow"><span>Deliverables</span><input name="deliverablesTotal" type="number" min="0" /></label>
-          <label className="app-narrow"><span>Start</span><input name="startDay" type="date" /></label>
-          <label className="app-narrow"><span>End</span><input name="endDay" type="date" /></label>
-        </ActionForm>
+        <details className="fr-add">
+          <summary>+ New campaign</summary>
+          <ActionForm action={createCampaign} submit="Create campaign" reset>
+            <input type="hidden" name="filmId" value={id} />
+            <label className="app-grow"><span>Name</span><input name="name" required maxLength={120} placeholder="Pune college fest takeover" /></label>
+            <label><span>Channel</span><select name="channel">{Object.entries(CHANNELS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}<option value="other">Other</option></select></label>
+            <label><span>City</span><input name="city" list="camp-cities" placeholder="All India" /></label>
+            <label className="app-narrow"><span>Budget ₹L</span><input name="plannedLakh" type="number" step="0.01" min="0" required /></label>
+            {partnersForCampaign.length > 0 && <label><span>Creator / agency</span><select name="partnerId"><option value="">—</option>{partnersForCampaign.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+            <label className="app-wide"><span>Booking link (destination)</span><input name="destinationUrl" type="url" placeholder="https://… ticketing page for this film and city" /></label>
+            <label><span>A/B group</span><input name="variantGroup" maxLength={60} placeholder="e.g. thumbnail test" /></label>
+            <label className="app-wide"><span>Creative / variant</span><input name="creative" maxLength={300} placeholder="e.g. Thumbnail B: lead actor close-up" /></label>
+            <label className="app-narrow"><span>Deliverables</span><input name="deliverablesTotal" type="number" min="0" /></label>
+            <label className="app-narrow"><span>Start</span><input name="startDay" type="date" /></label>
+            <label className="app-narrow"><span>End</span><input name="endDay" type="date" /></label>
+          </ActionForm>
+        </details>
         <datalist id="camp-cities">{CITIES.map((c) => <option key={c.city} value={c.city} />)}</datalist>
       </section>
     </>

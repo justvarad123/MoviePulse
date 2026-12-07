@@ -172,13 +172,16 @@ export default async function MoneyPage({ params }: { params: Promise<{ id: stri
             <tfoot><tr><td>Total investment</td><td className="num">{cr(costs.reduce((a, c) => a + c.plannedCr, 0), 2)}</td><td>{cr(be.investmentCr, 2)} counting actuals</td><td /></tr></tfoot>
           </table>
         )}
-        <ActionForm action={addCost} submit="Add line" reset>
-          <input type="hidden" name="filmId" value={id} />
-          <label><span>Category</span><select name="category">{COST_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
-          <label className="app-grow"><span>Label</span><input name="label" maxLength={120} placeholder="e.g. VFX, lead cast fees" required /></label>
-          <label className="app-narrow"><span>Planned ₹ Cr</span><input name="plannedCr" type="number" step="0.01" min="0" required /></label>
-          <label className="app-narrow"><span>Actual ₹ Cr</span><input name="actualCr" type="number" step="0.01" min="0" /></label>
-        </ActionForm>
+        <details className="fr-add">
+          <summary>+ Add budget line</summary>
+          <ActionForm action={addCost} submit="Add line" reset>
+            <input type="hidden" name="filmId" value={id} />
+            <label><span>Category</span><select name="category">{COST_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+            <label className="app-grow"><span>Label</span><input name="label" maxLength={120} placeholder="e.g. VFX, lead cast fees" required /></label>
+            <label className="app-narrow"><span>Planned ₹ Cr</span><input name="plannedCr" type="number" step="0.01" min="0" required /></label>
+            <label className="app-narrow"><span>Actual ₹ Cr</span><input name="actualCr" type="number" step="0.01" min="0" /></label>
+          </ActionForm>
+        </details>
       </section>
 
       <section className="mp-campaign" aria-labelledby="rev-h">
@@ -211,35 +214,41 @@ export default async function MoneyPage({ params }: { params: Promise<{ id: stri
             <tfoot><tr><td>Total</td><td className="num">{cr(revenue.reduce((a, r) => a + r.amountCr, 0), 2)}</td><td>{cr(revenue.filter((r) => r.status !== "expected").reduce((a, r) => a + r.amountCr, 0), 2)} signed or received</td><td /></tr></tfoot>
           </table>
         )}
-        <ActionForm action={addRevenue} submit="Add stream" reset>
-          <input type="hidden" name="filmId" value={id} />
-          <label><span>Type</span><select name="kind">{Object.entries(REVENUE_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-          <label className="app-grow"><span>Label (optional)</span><input name="label" maxLength={120} placeholder="e.g. Streaming platform, 8-week window" /></label>
-          <label className="app-narrow"><span>₹ Cr</span><input name="amountCr" type="number" step="0.01" min="0" required /></label>
-          <label><span>Status</span><select name="status"><option value="expected">Expected</option><option value="signed">Signed</option><option value="received">Received</option></select></label>
-          {brands.length > 0 && <label><span>Brand partner</span><select name="partnerId"><option value="">—</option>{brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
-        </ActionForm>
+        <details className="fr-add">
+          <summary>+ Add revenue stream</summary>
+          <ActionForm action={addRevenue} submit="Add stream" reset>
+            <input type="hidden" name="filmId" value={id} />
+            <label><span>Type</span><select name="kind">{Object.entries(REVENUE_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            <label className="app-grow"><span>Label (optional)</span><input name="label" maxLength={120} placeholder="e.g. Streaming platform, 8-week window" /></label>
+            <label className="app-narrow"><span>₹ Cr</span><input name="amountCr" type="number" step="0.01" min="0" required /></label>
+            <label><span>Status</span><select name="status"><option value="expected">Expected</option><option value="signed">Signed</option><option value="received">Received</option></select></label>
+            {brands.length > 0 && <label><span>Brand partner</span><select name="partnerId"><option value="">—</option>{brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
+          </ActionForm>
+        </details>
       </section>
 
       <section className="mp-campaign" aria-labelledby="terms-h">
         <div className="mp-section-head">
           <h2 id="terms-h">Assumptions</h2>
-          <p>Revenue-sharing terms differ by film, distributor and cinema chain. Replace these with the terms in your contracts.</p>
+          <p>GST {terms.gstPct}% · distributor share {terms.distributorSharePct.join(" / ")}% in weeks 1–4+ · lifetime = opening × {terms.lifetimeMultiple.worst} / {terms.lifetimeMultiple.expected} / {terms.lifetimeMultiple.best} · ticket ₹{terms.avgTicketPrice}. Replace these with your contract terms.</p>
         </div>
-        <ActionForm action={saveTerms} submit="Save assumptions">
-          <input type="hidden" name="filmId" value={id} />
-          <label className="app-narrow"><span>GST %</span><input name="gstPct" type="number" step="0.1" min="0" max="40" defaultValue={terms.gstPct} required /></label>
-          <label className="app-narrow"><span>Dist. share wk 1 %</span><input name="w1" type="number" step="0.5" min="0" max="100" defaultValue={terms.distributorSharePct[0]} required /></label>
-          <label className="app-narrow"><span>Wk 2 %</span><input name="w2" type="number" step="0.5" min="0" max="100" defaultValue={terms.distributorSharePct[1]} required /></label>
-          <label className="app-narrow"><span>Wk 3 %</span><input name="w3" type="number" step="0.5" min="0" max="100" defaultValue={terms.distributorSharePct[2]} required /></label>
-          <label className="app-narrow"><span>Wk 4+ %</span><input name="w4" type="number" step="0.5" min="0" max="100" defaultValue={terms.distributorSharePct[3]} required /></label>
-          <label className="app-narrow"><span>Dist. commission %</span><input name="commission" type="number" step="0.5" min="0" max="50" defaultValue={terms.distributorCommissionPct} required /></label>
-          <label className="app-narrow"><span>Worst ×</span><input name="worst" type="number" step="0.1" min="1" max="10" defaultValue={terms.lifetimeMultiple.worst} required /></label>
-          <label className="app-narrow"><span>Expected ×</span><input name="expected" type="number" step="0.1" min="1" max="10" defaultValue={terms.lifetimeMultiple.expected} required /></label>
-          <label className="app-narrow"><span>Best ×</span><input name="best" type="number" step="0.1" min="1" max="15" defaultValue={terms.lifetimeMultiple.best} required /></label>
-          <label className="app-narrow"><span>Avg ticket ₹</span><input name="ticket" type="number" step="1" min="30" max="3000" defaultValue={terms.avgTicketPrice} required /></label>
-          <label><span>Your expected lifetime gross ₹ Cr (optional)</span><input name="expectedLifetimeCr" type="number" step="0.1" min="0" defaultValue={fin.expectedLifetimeCr ?? ""} /></label>
-        </ActionForm>
+        <details className="fr-add">
+          <summary>Edit revenue-share assumptions</summary>
+          <ActionForm action={saveTerms} submit="Save assumptions">
+            <input type="hidden" name="filmId" value={id} />
+            <label className="app-narrow"><span>GST %</span><input name="gstPct" type="number" step="0.1" min="0" max="40" defaultValue={terms.gstPct} required /></label>
+            <label className="app-narrow"><span>Dist. share wk 1 %</span><input name="w1" type="number" step="0.5" min="0" max="100" defaultValue={terms.distributorSharePct[0]} required /></label>
+            <label className="app-narrow"><span>Wk 2 %</span><input name="w2" type="number" step="0.5" min="0" max="100" defaultValue={terms.distributorSharePct[1]} required /></label>
+            <label className="app-narrow"><span>Wk 3 %</span><input name="w3" type="number" step="0.5" min="0" max="100" defaultValue={terms.distributorSharePct[2]} required /></label>
+            <label className="app-narrow"><span>Wk 4+ %</span><input name="w4" type="number" step="0.5" min="0" max="100" defaultValue={terms.distributorSharePct[3]} required /></label>
+            <label className="app-narrow"><span>Dist. commission %</span><input name="commission" type="number" step="0.5" min="0" max="50" defaultValue={terms.distributorCommissionPct} required /></label>
+            <label className="app-narrow"><span>Worst ×</span><input name="worst" type="number" step="0.1" min="1" max="10" defaultValue={terms.lifetimeMultiple.worst} required /></label>
+            <label className="app-narrow"><span>Expected ×</span><input name="expected" type="number" step="0.1" min="1" max="10" defaultValue={terms.lifetimeMultiple.expected} required /></label>
+            <label className="app-narrow"><span>Best ×</span><input name="best" type="number" step="0.1" min="1" max="15" defaultValue={terms.lifetimeMultiple.best} required /></label>
+            <label className="app-narrow"><span>Avg ticket ₹</span><input name="ticket" type="number" step="1" min="30" max="3000" defaultValue={terms.avgTicketPrice} required /></label>
+            <label><span>Your expected lifetime gross ₹ Cr (optional)</span><input name="expectedLifetimeCr" type="number" step="0.1" min="0" defaultValue={fin.expectedLifetimeCr ?? ""} /></label>
+          </ActionForm>
+        </details>
         <p className="mp-note">Multiples turn the opening-weekend forecast into lifetime gross. Distributor share is the part of net collections that goes to the distributor; the exhibitor keeps the rest.</p>
       </section>
     </>

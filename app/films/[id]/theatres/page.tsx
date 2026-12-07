@@ -80,15 +80,18 @@ export default async function TheatresPage({ params }: { params: Promise<{ id: s
           </div>
         ) : <p className="app-empty">No theatre data yet. Add a city below once bookings open.</p>}
 
-        <ActionForm action={saveTheatreStat} submit="Save city" reset>
-          <input type="hidden" name="filmId" value={id} />
-          <label className="app-narrow"><span>Day</span><input type="date" name="day" defaultValue={istDay()} required /></label>
-          <label><span>City</span><input name="city" list="city-list" required placeholder="Pune" /></label>
-          <label><span>Slot</span><select name="slot">{Object.entries(SLOTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-          <label className="app-narrow"><span>Screens</span><input name="screens" type="number" min="0" required /></label>
-          <label className="app-narrow"><span>Shows</span><input name="shows" type="number" min="0" required /></label>
-          <label className="app-narrow"><span>Occupancy %</span><input name="occupancyPct" type="number" min="0" max="100" step="0.1" required /></label>
-        </ActionForm>
+        <details className="fr-add">
+          <summary>+ Add city numbers</summary>
+          <ActionForm action={saveTheatreStat} submit="Save city" reset>
+            <input type="hidden" name="filmId" value={id} />
+            <label className="app-narrow"><span>Day</span><input type="date" name="day" defaultValue={istDay()} required /></label>
+            <label><span>City</span><input name="city" list="city-list" required placeholder="Pune" /></label>
+            <label><span>Slot</span><select name="slot">{Object.entries(SLOTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            <label className="app-narrow"><span>Screens</span><input name="screens" type="number" min="0" required /></label>
+            <label className="app-narrow"><span>Shows</span><input name="shows" type="number" min="0" required /></label>
+            <label className="app-narrow"><span>Occupancy %</span><input name="occupancyPct" type="number" min="0" max="100" step="0.1" required /></label>
+          </ActionForm>
+        </details>
         <datalist id="city-list">{CITIES.map((c) => <option key={c.city} value={c.city} />)}</datalist>
         <p className="mp-note">Live screen and occupancy feeds need ticketing or exhibitor data partnerships; until then this works from the daily reports your distributor already shares.</p>
       </section>

@@ -123,13 +123,16 @@ export default async function FunnelPage({ params }: { params: Promise<{ id: str
 
       <section className="mp-campaign" aria-labelledby="fe-h">
         <div className="mp-section-head"><h2 id="fe-h">Add funnel data</h2><p>From YouTube Studio (audience retention) and ticketing or distributor reports. Leave city empty for all-India.</p></div>
-        <ActionForm action={saveFunnelEntry} submit="Save" reset>
-          <input type="hidden" name="filmId" value={id} />
-          <label className="app-narrow"><span>Day</span><input type="date" name="day" defaultValue={istDay()} required /></label>
-          <label><span>What</span><select name="stage">{Object.entries(STAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-          <label><span>City (optional)</span><input name="city" list="f-cities" /></label>
-          <label className="app-narrow"><span>Value</span><input name="value" type="number" min="0" step="any" required /></label>
-        </ActionForm>
+        <details className="fr-add">
+          <summary>+ Add funnel numbers</summary>
+          <ActionForm action={saveFunnelEntry} submit="Save" reset>
+            <input type="hidden" name="filmId" value={id} />
+            <label className="app-narrow"><span>Day</span><input type="date" name="day" defaultValue={istDay()} required /></label>
+            <label><span>What</span><select name="stage">{Object.entries(STAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            <label><span>City (optional)</span><input name="city" list="f-cities" /></label>
+            <label className="app-narrow"><span>Value</span><input name="value" type="number" min="0" step="any" required /></label>
+          </ActionForm>
+        </details>
         <datalist id="f-cities">{CITIES.map((c) => <option key={c.city} value={c.city} />)}</datalist>
         {entries.length > 0 && (
           <table className="app-table app-table-compact">

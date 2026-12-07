@@ -110,7 +110,7 @@ export default async function MarketsPage({ params, searchParams }: { params: Pr
               <div className="mp-panel">
                 <h3>By city</h3>
                 <HBars format={lakh} rows={alloc.cityTotals.map((c) => ({ label: c.city, value: c.lakh, tone: c.segment === "grow" ? "red" : "ink", note: SEGMENTS[c.segment as keyof typeof SEGMENTS].label }))} />
-                <p className="mp-note">Red = low-hype growth city.</p>
+                <p className="mp-note">Orange = low-hype growth city.</p>
               </div>
             </div>
             <div className="app-scroll" style={{ marginTop: 18 }}>

@@ -65,27 +65,30 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
 
       <section className="mp-campaign" aria-labelledby="add-h">
         <div className="mp-section-head"><h2 id="add-h">Add {kind === "creator" ? "a creator" : kind === "agency" ? "an agency" : "a brand"}</h2><p>Lists are comma-separated. Languages as codes or names: hi, mr, te, ta, kn, ml, bn, pa, gu, en.</p></div>
-        <ActionForm action={addPartner} submit="Add" reset>
-          <input type="hidden" name="kind" value={kind} />
-          <label className="app-grow"><span>Name</span><input name="name" required maxLength={120} /></label>
-          <label className="app-wide"><span>Profile or website</span><input name="url" type="url" placeholder="https://" /></label>
-          <label className="app-wide"><span>Cities</span><input name="cities" placeholder={kind === "brand" ? "leave empty for national" : "Pune, Mumbai"} /></label>
-          <label><span>Languages</span><input name="languages" placeholder="mr, hi" /></label>
-          <label className="app-wide"><span>Categories</span><input name="categories" placeholder={kind === "brand" ? "food delivery, fashion" : "comedy, movies"} /></label>
-          {kind === "brand" && <label className="app-wide"><span>Audience tags</span><input name="audienceTags" placeholder="youth, urban, family, couples, regional" /></label>}
-          {kind !== "brand" && (
-            <>
-              <label className="app-narrow"><span>Followers</span><input name="followers" type="number" min="0" /></label>
-              <label className="app-narrow"><span>Avg views</span><input name="avgViews" type="number" min="0" /></label>
-              <label className="app-narrow"><span>Avg likes</span><input name="avgLikes" type="number" min="0" /></label>
-              <label className="app-narrow"><span>Avg comments</span><input name="avgComments" type="number" min="0" /></label>
-            </>
-          )}
-          <label className="app-narrow"><span>Cost from ₹L</span><input name="costLakhMin" type="number" min="0" step="0.1" /></label>
-          <label className="app-narrow"><span>to ₹L</span><input name="costLakhMax" type="number" min="0" step="0.1" /></label>
-          <label className="app-wide"><span>Contact</span><input name="contact" maxLength={200} placeholder="Manager name, email or phone" /></label>
-          <label className="app-wide"><span>Notes</span><input name="notes" maxLength={500} /></label>
-        </ActionForm>
+        <details className="fr-add">
+          <summary>+ Add to directory</summary>
+          <ActionForm action={addPartner} submit="Add" reset>
+            <input type="hidden" name="kind" value={kind} />
+            <label className="app-grow"><span>Name</span><input name="name" required maxLength={120} /></label>
+            <label className="app-wide"><span>Profile or website</span><input name="url" type="url" placeholder="https://" /></label>
+            <label className="app-wide"><span>Cities</span><input name="cities" placeholder={kind === "brand" ? "leave empty for national" : "Pune, Mumbai"} /></label>
+            <label><span>Languages</span><input name="languages" placeholder="mr, hi" /></label>
+            <label className="app-wide"><span>Categories</span><input name="categories" placeholder={kind === "brand" ? "food delivery, fashion" : "comedy, movies"} /></label>
+            {kind === "brand" && <label className="app-wide"><span>Audience tags</span><input name="audienceTags" placeholder="youth, urban, family, couples, regional" /></label>}
+            {kind !== "brand" && (
+              <>
+                <label className="app-narrow"><span>Followers</span><input name="followers" type="number" min="0" /></label>
+                <label className="app-narrow"><span>Avg views</span><input name="avgViews" type="number" min="0" /></label>
+                <label className="app-narrow"><span>Avg likes</span><input name="avgLikes" type="number" min="0" /></label>
+                <label className="app-narrow"><span>Avg comments</span><input name="avgComments" type="number" min="0" /></label>
+              </>
+            )}
+            <label className="app-narrow"><span>Cost from ₹L</span><input name="costLakhMin" type="number" min="0" step="0.1" /></label>
+            <label className="app-narrow"><span>to ₹L</span><input name="costLakhMax" type="number" min="0" step="0.1" /></label>
+            <label className="app-wide"><span>Contact</span><input name="contact" maxLength={200} placeholder="Manager name, email or phone" /></label>
+            <label className="app-wide"><span>Notes</span><input name="notes" maxLength={500} /></label>
+          </ActionForm>
+        </details>
       </section>
     </Shell>
   );

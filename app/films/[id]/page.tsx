@@ -2,6 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getFilmDetailCached as getFilmDetail } from "@/lib/queries";
+import { getFinancials } from "@/lib/workspace";
+import { nextActions } from "@/lib/nextActions";
+import { scenarios } from "@/lib/analytics/finance";
 import PulseChart from "@/components/app/PulseChart";
 import { fmtCr, fmtViews } from "@/components/app/FilmTable";
 import { ReactionCurve, SentimentBar, CityBars } from "@/components/charts";
@@ -11,6 +14,7 @@ import { fmtTime } from "@/lib/analytics/reaction";
 import { PULSE_WEIGHTS } from "@/lib/analytics/scoring";
 import { formatDay, istDay } from "@/lib/time";
 import { env } from "@/lib/env";
+import { cr } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -32,14 +36,39 @@ export default async function FilmPage({ params }: { params: Promise<{ id: strin
   const { film, latest, history, cities, reaction, box, opening, ideas } = d;
   const isAdmin = user.role === "admin";
   const weekAgo = history.length > 7 ? history[history.length - 8] : null;
+  const actions = await nextActions(user.id, id);
+  const [top, ...more] = actions;
+  const fin = await getFinancials(user.id, id);
+  const forecast = latest?.forecastLowCr != null ? { low: latest.forecastLowCr, high: latest.forecastHighCr! } : null;
+  const expected = fin.hasSetup ? scenarios({ costs: fin.costs, revenue: fin.revenue, terms: fin.terms, forecast, expectedLifetimeCr: fin.expectedLifetimeCr })[1] : null;
+  const delta = latest && weekAgo ? latest.pulse - weekAgo.pulse : null;
 
   return (
     <>
+      {top && (
+        <div className="fr-next">
+          <div className="fr-next-main">
+            <small>✦ Next best move</small>
+            <h2>{top.title}</h2>
+            <p>{top.detail}</p>
+            <Link href={top.href}>{top.cta} →</Link>
+          </div>
+          {more.length > 0 && (
+            <div className="fr-next-more">
+              <h3>Also worth doing</h3>
+              {more.slice(0, 4).map((a) => (
+                <Link key={a.title} href={a.href}><i className={a.tone === "warn" ? "is-warn" : a.tone === "good" ? "is-good" : ""} />{a.title}<span>›</span></Link>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       <section className="mp-kpis" aria-label="Headline numbers">
         <div className="mp-kpi">
-          <span className="mp-kpi-label">Pulse</span>
-          <span className="mp-kpi-value">{latest ? latest.pulse : "—"}</span>
-          <span className="mp-kpi-note">{latest && weekAgo ? `${latest.pulse - weekAgo.pulse >= 0 ? "▲" : "▼"} ${Math.abs(latest.pulse - weekAgo.pulse)} vs a week ago` : "0–100 buzz score"}</span>
+          <span className="mp-kpi-label">Buzz score</span>
+          <span className="mp-kpi-value">{latest ? `${latest.pulse}/100` : "—"}</span>
+          <span className={`mp-kpi-note ${delta != null ? (delta >= 0 ? "up" : "down") : ""}`}>{delta != null ? `${delta >= 0 ? "▲" : "▼"} ${Math.abs(delta)} this week` : "Pulse, updated daily"}</span>
         </div>
         <div className="mp-kpi">
           <span className="mp-kpi-label">Trailer views</span>
@@ -47,78 +76,60 @@ export default async function FilmPage({ params }: { params: Promise<{ id: strin
           <span className="mp-kpi-note">{latest?.trailerLikes != null ? `${fmtViews(latest.trailerLikes)} likes · ${fmtViews(latest.trailerComments)} comments` : "YouTube"}</span>
         </div>
         <div className="mp-kpi">
-          <span className="mp-kpi-label">Opening weekend forecast</span>
+          <span className="mp-kpi-label">Opening weekend</span>
           <span className="mp-kpi-value">{fmtCr(latest?.forecastLowCr, latest?.forecastHighCr)}</span>
-          <span className="mp-kpi-note">
-            {latest?.forecastLowCr != null ? `All-India gross · model v1, calibrated on ${latest.calibrationFilms} film${latest.calibrationFilms === 1 ? "" : "s"}` : "Needs trailer data"}
-          </span>
+          <span className="mp-kpi-note">{latest?.forecastLowCr != null ? `Forecast, all-India gross` : "Needs trailer data"}</span>
         </div>
-        <div className="mp-kpi">
-          <span className="mp-kpi-label">Search interest</span>
-          <span className="mp-kpi-value">{latest?.trendsIndex ?? "—"}</span>
-          <span className="mp-kpi-note">Google Trends India, 7 days (50 ≈ “box office”)</span>
-        </div>
+        <Link href={`/films/${id}/money`} className="mp-kpi" style={{ textDecoration: "none" }}>
+          <span className="mp-kpi-label">Expected profit</span>
+          <span className={`mp-kpi-value ${expected?.profitCr != null && expected.profitCr < 0 ? "app-neg" : ""}`}>{expected?.profitCr != null ? cr(expected.profitCr) : "—"}</span>
+          <span className="mp-kpi-note">{expected ? (expected.roiPct != null ? `${expected.roiPct}% return` : "Needs a forecast") : "Add your budget →"}</span>
+        </Link>
       </section>
 
       {!latest && (
         <p className="app-notice">
-          No data collected for this film yet.{" "}
-          {film.lastError ? `Last attempt: ${film.lastError}` : "It will appear after the next scheduled refresh."}
+          No data collected for this film yet. {film.lastError ? `Last attempt: ${film.lastError}` : "It will appear after the next scheduled refresh."}
         </p>
       )}
 
       {latest && (
-        <section className="mp-spot" aria-labelledby="pulse-h">
+        <section className="mp-spot" aria-labelledby="buzz-h">
           <div className="mp-section-head">
-            <h2 id="pulse-h">Pulse over time</h2>
-            <p>Daily snapshots. Weights: {Object.entries(PULSE_WEIGHTS).map(([k, w]) => `${PART_LABELS[k].toLowerCase()} ${Math.round(w * 100)}%`).join(", ")}.</p>
+            <h2 id="buzz-h">Buzz</h2>
+            <p>How much people are watching, reacting to and searching for the film.</p>
           </div>
           <div className="mp-spot-grid app-grid-2-1">
             <div className="mp-panel">
-              <h3>Pulse, last {Math.min(history.length, 30)} days</h3>
+              <h3>Buzz over the last {Math.min(history.length, 30)} days</h3>
               <PulseChart points={history.slice(-30).map((s) => ({ day: s.day, pulse: s.pulse }))} />
+              <details className="app-details">
+                <summary>What makes up the score</summary>
+                <CityBars suffix="" cities={Object.entries(latest.pulseParts).map(([k, v]) => ({ city: PART_LABELS[k] ?? k, share: v }))} />
+                <p className="mp-note">Weights: {Object.entries(PULSE_WEIGHTS).map(([k, w]) => `${PART_LABELS[k].toLowerCase()} ${Math.round(w * 100)}%`).join(", ")}.</p>
+              </details>
             </div>
             <div className="mp-panel">
-              <h3>What makes up today&apos;s score</h3>
-              <CityBars suffix="" cities={Object.entries(latest.pulseParts).map(([k, v]) => ({ city: PART_LABELS[k] ?? k, share: v }))} />
-              <p className="mp-note">Each part is scored 0–100. Missing sources are left out and the rest re-weighted.</p>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {latest && (
-        <section className="mp-spot" aria-labelledby="aud-h">
-          <div className="mp-section-head"><h2 id="aud-h">Audience</h2></div>
-          <div className="mp-spot-grid app-grid-2">
-            <div className="mp-panel">
-              <h3>Comment sentiment</h3>
-              {latest.sentimentPos != null ? (
-                <>
-                  <SentimentBar positive={latest.sentimentPos} neutral={latest.sentimentNeu!} negative={latest.sentimentNeg!} />
-                  <p className="mp-note">{latest.commentsSampled} top YouTube comments, weighted by likes. Reads English, Hinglish and emoji.</p>
-                </>
-              ) : <p className="app-empty">No comments available (they may be turned off on the trailer).</p>}
-            </div>
-            <div className="mp-panel">
-              <h3>Where the buzz is</h3>
+              <h3>Where people are searching</h3>
               {cities.length ? (
-                <>
-                  <CityBars suffix="" cities={cities.map((c) => ({ city: c.city, share: c.value }))} />
-                  <p className="mp-note">Google Trends search interest by city, top city = 100.</p>
-                </>
+                <CityBars suffix="" cities={cities.map((c) => ({ city: c.city, share: c.value }))} />
               ) : <p className="app-empty">Not enough search volume for a city breakdown yet.</p>}
+              <Link className="mp-bracket" href={`/films/${id}/markets`}>Find low-hype cities →</Link>
+              <h3 style={{ marginTop: 6 }}>Comment mood</h3>
+              {latest.sentimentPos != null ? (
+                <SentimentBar positive={latest.sentimentPos} neutral={latest.sentimentNeu!} negative={latest.sentimentNeg!} />
+              ) : <p className="app-empty">Comments may be turned off on the trailer.</p>}
             </div>
           </div>
         </section>
       )}
 
-      <section className="mp-trailer" aria-labelledby="trailer-h">
-        <div className="mp-section-head">
-          <h2 id="trailer-h">Trailer reaction</h2>
-          <p>{reaction ? `Built from ${reaction.mentions} timestamps viewers wrote in YouTube comments.` : "Appears once enough viewers mention timestamps in the trailer's comments."}</p>
-        </div>
-        {reaction && (
+      {reaction && (
+        <section className="mp-trailer" aria-labelledby="trailer-h">
+          <div className="mp-section-head">
+            <h2 id="trailer-h">Best trailer moments</h2>
+            <p>From {reaction.mentions} timestamps viewers wrote in YouTube comments. Great material for short promos.</p>
+          </div>
           <div className="mp-trailer-body">
             <div className="mp-curve-wrap">
               <ReactionCurve values={reaction.curve} durationSec={reaction.durationSec}
@@ -135,13 +146,13 @@ export default async function FilmPage({ params }: { params: Promise<{ id: strin
               ))}
             </ol>
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
       <section className="mp-campaign" aria-labelledby="camp-h">
         <div className="mp-section-head">
           <h2 id="camp-h">Campaign ideas</h2>
-          <p>{d.ideasGeneratedAt ? `Generated by Claude from this film's data on ${d.ideasGeneratedAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" })}.` : "Drafted by Claude from this film's Pulse, cities, trailer moments and sentiment."}</p>
+          <p>{d.ideasGeneratedAt ? `Drafted by Claude from this film's data on ${d.ideasGeneratedAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" })}.` : "Quick ideas drafted by Claude from this film's buzz, cities, trailer moments and mood. For a full plan with budget, use Autopilot."}</p>
         </div>
         {ideas.length > 0 && (
           <ul className="mp-ideas">
@@ -162,49 +173,53 @@ export default async function FilmPage({ params }: { params: Promise<{ id: strin
           disabledReason={!env.ANTHROPIC_API_KEY ? "Campaign ideas need an Anthropic API key (ANTHROPIC_API_KEY)." : !latest ? "Ideas can be generated once the film has data." : undefined} />
       </section>
 
-      <section className="mp-campaign" aria-labelledby="bo-h">
-        <div className="mp-section-head">
-          <h2 id="bo-h">Box office</h2>
-          <p>Actual all-India gross entered by admins. Opening-weekend actuals recalibrate every forecast.</p>
-        </div>
-        {opening && (
-          <p className="app-notice">
-            Opening weekend so far: <b>₹{opening.actual} Cr</b> over {opening.days} day{opening.days === 1 ? "" : "s"}
-            {opening.forecast ? <> · forecast was {fmtCr(opening.forecast.low, opening.forecast.high)}</> : null}
-          </p>
-        )}
-        {box.length > 0 ? (
-          <table className="app-table app-table-compact">
-            <thead><tr><th scope="col">Day</th><th scope="col" className="num">Gross (₹ Cr)</th><th scope="col">Note</th>{isAdmin && <th scope="col"><span className="sr-only">Actions</span></th>}</tr></thead>
-            <tbody>
-              {box.map((b) => (
-                <tr key={b.id}>
-                  <td>{formatDay(b.day)}</td>
-                  <td className="num">{b.grossCr}</td>
-                  <td>{b.note ?? ""}</td>
-                  {isAdmin && (
-                    <td>
-                      <form action={deleteBoxOffice}><input type="hidden" name="id" value={b.id} /><button className="mp-bracket app-linkbtn">Delete</button></form>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : <p className="app-empty">No collections entered yet.</p>}
-        {isAdmin && <BoxOfficeForm filmId={film.id} defaultDay={film.releaseDate && film.releaseDate <= istDay() ? film.releaseDate : istDay()} />}
-      </section>
+      {(box.length > 0 || isAdmin) && (
+        <section className="mp-campaign" aria-labelledby="bo-h">
+          <div className="mp-section-head">
+            <h2 id="bo-h">Box office</h2>
+            <p>All-India gross entered by admins. Opening-weekend actuals recalibrate every forecast.</p>
+          </div>
+          {opening && (
+            <p className="app-notice">
+              Opening weekend so far: <b>₹{opening.actual} Cr</b> over {opening.days} day{opening.days === 1 ? "" : "s"}
+              {opening.forecast ? <> · forecast was {fmtCr(opening.forecast.low, opening.forecast.high)}</> : null}
+            </p>
+          )}
+          {box.length > 0 ? (
+            <table className="app-table app-table-compact">
+              <thead><tr><th scope="col">Day</th><th scope="col" className="num">Gross (₹ Cr)</th><th scope="col">Note</th>{isAdmin && <th scope="col"><span className="sr-only">Actions</span></th>}</tr></thead>
+              <tbody>
+                {box.map((b) => (
+                  <tr key={b.id}>
+                    <td>{formatDay(b.day)}</td>
+                    <td className="num">{b.grossCr}</td>
+                    <td>{b.note ?? ""}</td>
+                    {isAdmin && <td><form action={deleteBoxOffice}><input type="hidden" name="id" value={b.id} /><button className="mp-bracket app-linkbtn">Delete</button></form></td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : <p className="app-empty">No collections entered yet.</p>}
+          {isAdmin && (
+            <details className="fr-add">
+              <summary>+ Add a day&apos;s collection</summary>
+              <BoxOfficeForm filmId={film.id} defaultDay={film.releaseDate && film.releaseDate <= istDay() ? film.releaseDate : istDay()} />
+            </details>
+          )}
+        </section>
+      )}
 
       {isAdmin && (
         <section className="mp-campaign" aria-labelledby="admin-h">
           <div className="mp-section-head">
             <h2 id="admin-h">Admin</h2>
-            <p>Last refreshed {film.lastRefreshedAt ? film.lastRefreshedAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "never"}.</p>
+            <p>Last refreshed {film.lastRefreshedAt ? film.lastRefreshedAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "never"}.{film.lastError ? ` Notes: ${film.lastError}` : ""}</p>
           </div>
-          {film.lastError && <p className="app-notice">Notes from the last refresh: {film.lastError}</p>}
           <RefreshFilmForm filmId={film.id} />
-          <TrailerForm filmId={film.id} current={film.trailerYoutubeId} />
-          <p><Link className="mp-bracket" href="/admin">Back to admin</Link></p>
+          <details className="fr-add">
+            <summary>Change trailer</summary>
+            <TrailerForm filmId={film.id} current={film.trailerYoutubeId} />
+          </details>
         </section>
       )}
     </>

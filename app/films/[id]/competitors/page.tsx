@@ -113,13 +113,16 @@ export default async function CompetitorsPage({ params }: { params: Promise<{ id
               <p className="mp-note">A signal of what resonates with similar audiences, not proof of cause.</p>
             </div>
           )}
-          <ActionForm action={logActivity} submit="Log move" reset>
-            <input type="hidden" name="filmId" value={id} />
-            <label><span>Film</span><select name="competitorId">{details.map((d) => <option key={d!.film.id} value={d!.film.id}>{d!.film.title}</option>)}</select></label>
-            <label className="app-narrow"><span>Day</span><input type="date" name="day" defaultValue={istDay()} required /></label>
-            <label><span>Channel</span><select name="channel">{Object.entries(CHANNELS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}<option value="song">Song / music launch</option><option value="event">Event / city tour</option><option value="press">Press / interviews</option></select></label>
-            <label className="app-wide"><span>What they did</span><input name="description" maxLength={300} required placeholder="Lead pair reel with 5 Telugu creators" /></label>
-          </ActionForm>
+          <details className="fr-add">
+            <summary>+ Log a competitor move</summary>
+            <ActionForm action={logActivity} submit="Log move" reset>
+              <input type="hidden" name="filmId" value={id} />
+              <label><span>Film</span><select name="competitorId">{details.map((d) => <option key={d!.film.id} value={d!.film.id}>{d!.film.title}</option>)}</select></label>
+              <label className="app-narrow"><span>Day</span><input type="date" name="day" defaultValue={istDay()} required /></label>
+              <label><span>Channel</span><select name="channel">{Object.entries(CHANNELS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}<option value="song">Song / music launch</option><option value="event">Event / city tour</option><option value="press">Press / interviews</option></select></label>
+              <label className="app-wide"><span>What they did</span><input name="description" maxLength={300} required placeholder="Lead pair reel with 5 Telugu creators" /></label>
+            </ActionForm>
+          </details>
           {impacts.length > 0 && (
             <table className="app-table app-table-compact">
               <thead><tr><th scope="col">Day</th><th scope="col">Film</th><th scope="col">Move</th><th scope="col" className="num">Pulse after 3 days</th><th scope="col"><span className="sr-only">Delete</span></th></tr></thead>

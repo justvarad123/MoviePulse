@@ -17,11 +17,12 @@ import "./globals.css";
 import "./dashboard.css";
 import "./themes.css";
 import "./app.css";
+import "./fresh.css";
 
 export const metadata: Metadata = {
-  title: "MoviePulse — cinema intelligence for Indian films",
+  title: "MoviePulse — profit & marketing intelligence for Indian films",
   description:
-    "Track buzz, forecast opening weekends and plan campaigns for Hindi and regional releases.",
+    "See if your film will make money, find the cities where hype is low, and spend your marketing budget where it sells tickets.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
