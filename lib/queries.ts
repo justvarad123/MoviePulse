@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { and, asc, desc, eq, inArray, sql, gte, isNull, or } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { istDay, addDays, daysBetween } from "@/lib/time";
@@ -80,3 +81,6 @@ export async function getFilmDetail(id: number) {
     daysToRelease: film.releaseDate ? daysBetween(today, film.releaseDate) : null,
   };
 }
+
+/** Per-request cached film detail, shared by the film layout and its tabs. */
+export const getFilmDetailCached = cache(getFilmDetail);

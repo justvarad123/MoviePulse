@@ -135,3 +135,166 @@ export const authAttempts = pgTable("auth_attempts", {
   succeeded: boolean("succeeded").notNull(),
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("auth_attempts_key_at_idx").on(t.key, t.at)]);
+
+// ---- Profit & Marketing Intelligence ------------------------------------------------
+// Everything below is private to the producer who enters it: a film is shared, but each
+// user's budgets, deals, campaigns and plans for it are their own (userId on every row).
+
+const owner = () => uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" });
+const filmRef = () => integer("film_id").notNull().references(() => films.id, { onDelete: "cascade" });
+
+/** Per-producer financial assumptions for a film (revenue-share terms, scenario multiples). */
+export const filmFinancials = pgTable("film_financials", {
+  userId: owner(),
+  filmId: filmRef(),
+  terms: jsonb("terms").$type<Record<string, unknown>>().notNull().default({}),
+  expectedLifetimeCr: real("expected_lifetime_cr"),
+  panIndia: boolean("pan_india").notNull().default(false),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.userId, t.filmId] })]);
+
+export const costLines = pgTable("cost_lines", {
+  id: serial("id").primaryKey(),
+  userId: owner(),
+  filmId: filmRef(),
+  category: text("category").notNull(),
+  label: text("label").notNull(),
+  plannedCr: real("planned_cr").notNull(),
+  actualCr: real("actual_cr"),
+  createdAt: createdAt(),
+}, (t) => [index("cost_lines_user_film_idx").on(t.userId, t.filmId)]);
+
+export const partners = pgTable("partners", {
+  id: serial("id").primaryKey(),
+  kind: text("kind", { enum: ["creator", "agency", "brand"] }).notNull(),
+  name: text("name").notNull(),
+  url: text("url"),
+  cities: jsonb("cities").$type<string[]>().notNull().default([]),
+  languages: jsonb("languages").$type<string[]>().notNull().default([]),
+  categories: jsonb("categories").$type<string[]>().notNull().default([]),
+  audienceTags: jsonb("audience_tags").$type<string[]>().notNull().default([]),
+  followers: bigint("followers", { mode: "number" }),
+  avgViews: bigint("avg_views", { mode: "number" }),
+  avgLikes: bigint("avg_likes", { mode: "number" }),
+  avgComments: bigint("avg_comments", { mode: "number" }),
+  costLakhMin: real("cost_lakh_min"),
+  costLakhMax: real("cost_lakh_max"),
+  contact: text("contact"),
+  notes: text("notes"),
+  verified: boolean("verified").notNull().default(false),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [index("partners_kind_idx").on(t.kind)]);
+
+export const revenueLines = pgTable("revenue_lines", {
+  id: serial("id").primaryKey(),
+  userId: owner(),
+  filmId: filmRef(),
+  kind: text("kind").notNull(), // ott, satellite, music, overseas, brand, dubbing, other
+  label: text("label").notNull(),
+  amountCr: real("amount_cr").notNull(),
+  status: text("status", { enum: ["expected", "signed", "received"] }).notNull().default("expected"),
+  partnerId: integer("partner_id").references(() => partners.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [index("revenue_lines_user_film_idx").on(t.userId, t.filmId)]);
+
+export const campaigns = pgTable("campaigns", {
+  id: serial("id").primaryKey(),
+  userId: owner(),
+  filmId: filmRef(),
+  name: text("name").notNull(),
+  channel: text("channel").notNull(),
+  city: text("city"),
+  partnerId: integer("partner_id").references(() => partners.id, { onDelete: "set null" }),
+  status: text("status", { enum: ["draft", "approved", "live", "done"] }).notNull().default("draft"),
+  plannedLakh: real("planned_lakh").notNull().default(0),
+  spentLakh: real("spent_lakh").notNull().default(0),
+  destinationUrl: text("destination_url"),
+  trackingCode: text("tracking_code").notNull().unique(),
+  variantGroup: text("variant_group"),
+  creative: text("creative"),
+  deliverablesTotal: integer("deliverables_total").notNull().default(0),
+  deliverablesDone: integer("deliverables_done").notNull().default(0),
+  startDay: date("start_day", { mode: "string" }),
+  endDay: date("end_day", { mode: "string" }),
+  source: text("source", { enum: ["manual", "optimizer", "autopilot"] }).notNull().default("manual"),
+  notes: text("notes"),
+  createdAt: createdAt(),
+}, (t) => [index("campaigns_user_film_idx").on(t.userId, t.filmId)]);
+
+export const campaignMetrics = pgTable("campaign_metrics", {
+  id: serial("id").primaryKey(),
+  campaignId: integer("campaign_id").notNull().references(() => campaigns.id, { onDelete: "cascade" }),
+  day: date("day", { mode: "string" }).notNull(),
+  impressions: bigint("impressions", { mode: "number" }).notNull().default(0),
+  engagements: bigint("engagements", { mode: "number" }).notNull().default(0),
+  bookings: integer("bookings").notNull().default(0),
+  ticketRevenueLakh: real("ticket_revenue_lakh"),
+}, (t) => [uniqueIndex("campaign_metrics_day_uq").on(t.campaignId, t.day)]);
+
+/** One row per click on a MoviePulse tracking link. No IP or user agent is stored. */
+export const linkClicks = pgTable("link_clicks", {
+  id: serial("id").primaryKey(),
+  campaignId: integer("campaign_id").notNull().references(() => campaigns.id, { onDelete: "cascade" }),
+  day: date("day", { mode: "string" }).notNull(),
+  city: text("city"),
+  referrer: text("referrer"),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("link_clicks_campaign_idx").on(t.campaignId, t.day)]);
+
+/** Funnel numbers the team enters from YouTube Studio or ticketing reports. city "" = all India. */
+export const funnelEntries = pgTable("funnel_entries", {
+  id: serial("id").primaryKey(),
+  userId: owner(),
+  filmId: filmRef(),
+  day: date("day", { mode: "string" }).notNull(),
+  stage: text("stage", { enum: ["retention", "visits", "tickets"] }).notNull(),
+  city: text("city").notNull().default(""),
+  value: real("value").notNull(),
+}, (t) => [uniqueIndex("funnel_entries_uq").on(t.userId, t.filmId, t.day, t.stage, t.city)]);
+
+export const theatreStats = pgTable("theatre_stats", {
+  id: serial("id").primaryKey(),
+  userId: owner(),
+  filmId: filmRef(),
+  day: date("day", { mode: "string" }).notNull(),
+  city: text("city").notNull(),
+  slot: text("slot", { enum: ["all", "morning", "afternoon", "evening", "night"] }).notNull().default("all"),
+  screens: integer("screens").notNull(),
+  shows: integer("shows").notNull(),
+  occupancyPct: real("occupancy_pct").notNull(),
+}, (t) => [uniqueIndex("theatre_stats_uq").on(t.userId, t.filmId, t.day, t.city, t.slot)]);
+
+export const competitorSets = pgTable("competitor_sets", {
+  userId: owner(),
+  filmId: filmRef(),
+  competitorId: integer("competitor_id").notNull().references(() => films.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.userId, t.filmId, t.competitorId] })]);
+
+/** Promotional moves seen from competing films (logged by the team). */
+export const competitorActivities = pgTable("competitor_activities", {
+  id: serial("id").primaryKey(),
+  userId: owner(),
+  filmId: filmRef(), // the competitor film
+  day: date("day", { mode: "string" }).notNull(),
+  channel: text("channel").notNull(),
+  description: text("description").notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("competitor_activities_film_idx").on(t.filmId)]);
+
+/** Saved AI output: trailer advice, proposals and autopilot plans. */
+export const aiOutputs = pgTable("ai_outputs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: owner(),
+  filmId: filmRef(),
+  kind: text("kind", { enum: ["trailer", "creator_proposal", "brand_proposal", "autopilot"] }).notNull(),
+  status: text("status", { enum: ["draft", "approved"] }).notNull().default("draft"),
+  inputs: jsonb("inputs").$type<Record<string, unknown>>().notNull().default({}),
+  content: jsonb("content").$type<Record<string, unknown>>().notNull(),
+  model: text("model"),
+  createdAt: createdAt(),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+}, (t) => [index("ai_outputs_user_film_idx").on(t.userId, t.filmId, t.kind)]);
+
+export type Campaign = typeof campaigns.$inferSelect;
+export type Partner = typeof partners.$inferSelect;

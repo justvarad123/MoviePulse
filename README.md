@@ -1,6 +1,8 @@
 # MoviePulse
 
-Cinema intelligence for Indian films. MoviePulse tracks upcoming Hindi and regional releases every day, using real trailer, audience and search data, and turns it into a buzz score, a trailer-reaction curve, city-level interest, opening-weekend forecasts and AI campaign ideas.
+Profit & marketing intelligence for Indian films. MoviePulse helps producers, filmmakers and distributors spend their marketing budget where it moves tickets, find the big markets where hype is still low, and see whether a film will make money.
+
+It tracks upcoming Hindi and regional releases every day using real trailer, audience and search data (buzz score, trailer-reaction curve, city-level interest, opening-weekend forecast), and adds a private workspace per producer for each film: budgets and deals, profit scenarios, budget allocation, campaigns with tracked booking links, conversion, theatres, competitors, partners and an approval-based marketing autopilot.
 
 Built with Next.js 15 (App Router), React 19, TypeScript, Postgres (Drizzle ORM) and the Studio Archive design.
 
@@ -19,6 +21,26 @@ Built with Next.js 15 (App Router), React 19, TypeScript, Postgres (Drizzle ORM)
 - **Box-office entry.** Admins record daily all-India gross. The film page compares the opening weekend with the forecast.
 - **Campaign ideas.** Claude drafts 4 channel-by-channel moves from the film's real data (cities, trailer moments, sentiment, timing). Each comes with reach, cost and confidence.
 - **Admin.** Data-source status, a manual refresh, job history, TMDB search and add, track or hide films, set a trailer by hand, and manage user roles.
+
+### Profit & marketing intelligence (per film, private to each producer)
+
+Every film page has workspace tabs. Budgets, deals, campaigns and plans belong to the signed-in user; the film's public data is shared.
+
+| Tab | What it does |
+|---|---|
+| **Money** — Profitability Intelligence | Production and marketing budget, cost lines (planned vs actual), revenue streams (OTT, satellite, music, overseas, brand, dubbing) moving from expected → signed → received. Break-even lifetime gross, worst / expected / best scenarios, profit and ROI, the gross → GST → exhibitor share → distributor commission → producer receipts waterfall, collections so far turned into producer receipts, and marketing spend vs revenue. All revenue-share terms are editable. |
+| **Markets & budget** — City opportunity + Marketing Budget Optimizer | Ranks ~30 Indian cities by market potential for the film's language (pan-India dubbed releases widen reach) against Google Trends buzz, and segments them: *low hype · big market* (spend here first), *hot market* (convert), *buzzing small market*, *low priority*. The optimizer splits a ₹ budget by channel and city from the objective, genre, language, city tier and your own past campaign results, and can create the split as draft campaigns. |
+| **Theatres** — Theatre & Distribution Intelligence | Screens, shows and occupancy per city and show slot (from distributor/exhibitor reports). Flags where to add shows, where shows are wasted, show-timing performance, and cities with strong interest but no shows. |
+| **Campaigns** — Campaign management + ROI | Campaigns with budget, spend, partner, deliverables and a tracking link `/go/<code>` that counts clicks by day and visitor city (no IP stored; bots skipped). Logged impressions, bookings and ticket revenue give CTR, cost per click and booking, and ROI in producer receipts. A/B groups with a significance test, and budget-reallocation suggestions. Drafts need approval. |
+| **Conversion** — Audience Conversion Intelligence | Trailer views → watched most → engaged → booking-link clicks → booking-page visits → tickets, the biggest drop-off with a fix, awareness vs intent over time, city conversion and retargeting recommendations. |
+| **Trailer** — Trailer & content optimizer | Engagement, promotional hooks from the reaction curve, Claude-drafted short-form cuts, thumbnails, titles, description and A/B tests, and best-performing formats from your campaigns. |
+| **Competitors** | Suggested competing films (language, genre, release proximity), side-by-side Pulse, views, engagement, sentiment, search, audience and city overlap, a Pulse chart, and a log of competitor moves with the Pulse change that followed and patterns by channel. |
+| **Partners** — Influencer marketplace + Sponsorship | Creator shortlist for the film's target cities (city, language, category, engagement quality, cost per 1,000 views, history with you) with fake-engagement warnings; brand matches by audience overlap with an indicative partnership value; Claude-drafted collaboration and sponsorship proposals. |
+| **Autopilot** — AI Marketing Autopilot | From a goal, a budget and cities: market segments → budget allocation → creator shortlist → T-minus promotion calendar → Claude strategy, content briefs and risks. Approving creates tracked campaigns; budget-change recommendations follow the results. Nothing is published or paid for automatically. |
+
+Also new: **Release planner** (`/planner`) scores candidate release dates on competing tracked releases, festivals in the opening window (2026–27 list; lunar dates provisional), screen crowding and season, suggests the best Fridays, shows a release calendar and a regional promotion timeline. **Partners** (`/partners`) is the shared directory of creators, agencies and brands (admins verify entries). **My slate** adds investment, break-even, expected profit and low-hype growth cities per film.
+
+Engines are pure and unit-tested in `lib/analytics/` (`finance`, `markets`, `optimizer`, `funnel`, `release`, `partners`, `competitors`). Planning benchmarks (city market sizes, channel costs, revenue-share defaults) are starting points: replace them with your own terms and data.
 
 The original design templates, which use fictional sample data, are still available at `/templates`.
 
@@ -110,4 +132,6 @@ tests/                      Vitest
 
 - Forecasts are model estimates. Until a few films have actual opening-weekend numbers entered, the range is deliberately wide (±30%).
 - Google Trends is unofficial and can block cloud IPs. If that happens, Pulse runs on the other four signals.
-- Instagram, X and actual ticketing data aren't included, because those APIs are paid or closed.
+- Instagram, X and actual ticketing data aren't included, because those APIs are paid or closed. Booking-page visits, tickets, screens, occupancy, campaign impressions and competitor moves are entered by the team until ticketing and exhibitor data partnerships exist.
+- City market sizes, channel costs and partnership values are planning benchmarks, not measured data.
+- Set `LINK_ALLOWED_HOSTS` in production so tracking links can only redirect to ticketing sites.

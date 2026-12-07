@@ -1,14 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { getFilmDetail, watchlistIds } from "@/lib/queries";
-import Shell from "@/components/app/Shell";
+import { getFilmDetailCached as getFilmDetail } from "@/lib/queries";
 import PulseChart from "@/components/app/PulseChart";
 import { fmtCr, fmtViews } from "@/components/app/FilmTable";
 import { ReactionCurve, SentimentBar, CityBars } from "@/components/charts";
 import { GenerateIdeasForm, RefreshFilmForm, TrailerForm, BoxOfficeForm } from "@/components/app/forms";
-import { toggleWatch, deleteBoxOffice } from "@/app/actions/films";
-import { LANGUAGE_NAMES, posterUrl } from "@/lib/sources/tmdb";
+import { deleteBoxOffice } from "@/app/actions/films";
 import { fmtTime } from "@/lib/analytics/reaction";
 import { PULSE_WEIGHTS } from "@/lib/analytics/scoring";
 import { formatDay, istDay } from "@/lib/time";
@@ -33,40 +31,10 @@ export default async function FilmPage({ params }: { params: Promise<{ id: strin
   if (!d) notFound();
   const { film, latest, history, cities, reaction, box, opening, ideas } = d;
   const isAdmin = user.role === "admin";
-  const watching = (await watchlistIds(user.id)).includes(film.id);
-  const poster = posterUrl(film.posterPath, "w342");
   const weekAgo = history.length > 7 ? history[history.length - 8] : null;
 
   return (
-    <Shell active="releases">
-      <section className="mp-spot app-filmhead">
-        <p className="mp-eyebrow">
-          {LANGUAGE_NAMES[film.language] ?? film.language}{film.genres.length ? ` · ${film.genres.join(", ")}` : ""}
-        </p>
-        <div className="app-filmhead-row">
-          {poster && <img className="app-poster" src={poster} alt={`${film.title} poster`} width={160} height={240} />}
-          <div className="app-filmhead-text">
-            <h1 className="app-filmtitle">{film.title}</h1>
-            <p className="mp-spot-sub">
-              {formatDay(film.releaseDate)}
-              {d.daysToRelease != null && (d.daysToRelease > 0 ? ` · ${d.daysToRelease} days to go` : d.daysToRelease === 0 ? " · releases today" : " · released")}
-            </p>
-            {film.overview && <p className="app-overview">{film.overview}</p>}
-            <div className="app-actions">
-              <form action={toggleWatch}>
-                <input type="hidden" name="filmId" value={film.id} />
-                <input type="hidden" name="on" value={watching ? "0" : "1"} />
-                <button className={`app-chip ${watching ? "is-on" : ""}`} aria-pressed={watching}>{watching ? "Tracking" : "Track this film"}</button>
-              </form>
-              {film.trailerYoutubeId && (
-                <a className="mp-bracket" href={`https://www.youtube.com/watch?v=${film.trailerYoutubeId}`} target="_blank" rel="noreferrer">Watch trailer</a>
-              )}
-              <a className="mp-bracket" href={`https://www.themoviedb.org/movie/${film.tmdbId}`} target="_blank" rel="noreferrer">TMDB</a>
-            </div>
-          </div>
-        </div>
-      </section>
-
+    <>
       <section className="mp-kpis" aria-label="Headline numbers">
         <div className="mp-kpi">
           <span className="mp-kpi-label">Pulse</span>
@@ -239,6 +207,6 @@ export default async function FilmPage({ params }: { params: Promise<{ id: strin
           <p><Link className="mp-bracket" href="/admin">Back to admin</Link></p>
         </section>
       )}
-    </Shell>
+    </>
   );
 }

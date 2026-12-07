@@ -5,7 +5,7 @@ import { signOut } from "@/app/actions/auth";
 export default async function Shell({ children, active }: { children: React.ReactNode; active?: string }) {
   const user = await getCurrentUser();
   const links = user
-    ? [["dashboard", "/dashboard", "My slate"], ["releases", "/releases", "All releases"], ...(user.role === "admin" ? [["admin", "/admin", "Admin"]] : [])]
+    ? [["dashboard", "/dashboard", "My slate"], ["releases", "/releases", "All releases"], ["planner", "/planner", "Release planner"], ["partners", "/partners", "Partners"], ...(user.role === "admin" ? [["admin", "/admin", "Admin"]] : [])]
     : [];
   return (
     <div className="mp-root theme-studio-archive app">
@@ -13,7 +13,7 @@ export default async function Shell({ children, active }: { children: React.Reac
         <header className="mp-top">
           <Link href={user ? "/dashboard" : "/"} className="mp-brand" style={{ textDecoration: "none" }}>
             <span className="mp-wordmark">MoviePulse</span>
-            <span className="mp-brandline">Cinema intelligence · Indian releases</span>
+            <span className="mp-brandline">Profit &amp; marketing intelligence · Indian films</span>
           </Link>
           <nav className="mp-nav" aria-label="Main">
             {links.map(([key, href, label]) => (
@@ -33,8 +33,8 @@ export default async function Shell({ children, active }: { children: React.Reac
         </header>
         <main id="main">{children}</main>
         <footer className="mp-foot">
-          <span>MoviePulse · data from TMDB, YouTube and Google Trends</span>
-          <span>Forecasts are model estimates, not guarantees</span>
+          <span>MoviePulse · data from TMDB, YouTube, Google Trends and your own reports</span>
+          <span>Forecasts and financial scenarios are estimates, not guarantees</span>
         </footer>
       </div>
     </div>

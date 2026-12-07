@@ -21,6 +21,10 @@ const schema = z.object({
   TMDB_BASE_URL: z.string().url().default("https://api.themoviedb.org/3"),
   YOUTUBE_BASE_URL: z.string().url().default("https://www.googleapis.com/youtube/v3"),
 
+  // Tracked links (/go/<code>) only redirect to these hosts when set, e.g.
+  // "in.bookmyshow.com,www.district.in,paytm.com". Recommended when sign-up is open.
+  LINK_ALLOWED_HOSTS: z.string().default(""),
+
   COMMENTS_PER_FILM: z.coerce.number().int().min(0).max(1000).default(300),
   DISCOVER_DAYS_AHEAD: z.coerce.number().int().min(7).max(365).default(90),
 });
@@ -35,3 +39,14 @@ export const env = parsed.data;
 export const adminEmails = new Set(
   env.ADMIN_EMAILS.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean)
 );
+
+export const linkAllowedHosts = env.LINK_ALLOWED_HOSTS.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
+
+/** True when a campaign destination is allowed by LINK_ALLOWED_HOSTS (or no list is set). */
+export function destinationAllowed(url: string) {
+  if (!linkAllowedHosts.length) return true;
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return linkAllowedHosts.some((h) => host === h || host.endsWith("." + h));
+  } catch { return false; }
+}

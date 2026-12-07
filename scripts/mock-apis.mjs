@@ -98,7 +98,10 @@ const server = http.createServer(async (req, res) => {
   if (p === "/anthropic/v1/messages" && req.method === "POST") {
     let body = "";
     for await (const chunk of req) body += chunk;
-    const brief = JSON.parse(JSON.parse(body).messages[0].content.split("Film data (JSON):\n")[1].split("\n\nSuggest")[0]);
+    const parsedBody = JSON.parse(body);
+    const toolName = parsedBody.tools?.[0]?.name;
+    if (toolName && toolName !== "save_campaign_ideas") return send(res, 200, mockTool(toolName));
+    const brief = JSON.parse(parsedBody.messages[0].content.split("Film data (JSON):\n")[1].split("\n\nSuggest")[0]);
     const city = brief.topCities[0]?.city ?? "Mumbai";
     const moment = brief.moments[0];
     return send(res, 200, {
@@ -115,5 +118,35 @@ const server = http.createServer(async (req, res) => {
 
   send(res, 404, { error: `mock: no route for ${p}` });
 });
+
+// Structured answers for the profit & marketing tools (trailer advice, proposals, autopilot).
+function mockTool(name) {
+  const inputs = {
+    save_trailer_advice: {
+      hooks: [{ moment: "1:40", why: "Most-mentioned beat in comments" }],
+      shorts: [
+        { title: "The entry", hook: "Open on the lead's entry with the score drop, cut at 12s", platform: "Instagram Reels", durationSec: 12 },
+        { title: "The line everyone quotes", hook: "Dialogue first, title card last", platform: "YouTube Shorts", durationSec: 20 },
+      ],
+      thumbnails: [{ concept: "Lead close-up, red backlight", text: "HE'S BACK" }, { concept: "Wide crowd shot", text: "THIS FRIDAY" }],
+      titles: ["Official Trailer | In cinemas this Friday", "Trailer — the moment everyone is talking about"],
+      description: "Book now. In cinemas this Friday in Hindi, Marathi and Telugu.",
+      abTests: [{ name: "Thumbnail", a: "Close-up", b: "Crowd shot", metric: "click-through rate" }],
+    },
+    save_creator_proposal: { subject: "Collab for our Friday release", message: "Hi! We loved your recent videos and think your audience would enjoy our film.", deliverables: ["1 reel at T-14", "2 stories at T-3"], suggestedFee: "₹1.5L" },
+    save_brand_proposal: { subject: "Co-promotion for a youth release", pitch: "Our audience overlaps yours in Pune and Mumbai.", activations: ["Co-branded reel", "Ticket offer in app"], valueExchange: "Brand visibility in exchange for ₹10L in media" },
+    save_marketing_plan: {
+      summary: "Build awareness in the low-hype big markets first, then convert in the hot cities in release week.",
+      segments: [{ name: "Cold big markets", cities: ["Mumbai"], insight: "Large audience, little search interest yet." }],
+      briefs: [{ channel: "Regional influencers", format: "Reaction reel", hook: "React to the 1:40 beat", message: "Releasing this Friday" }],
+      risks: ["Clash with a bigger release in week 2"],
+    },
+  };
+  return {
+    id: "msg_mock", type: "message", role: "assistant", model: "mock-claude", stop_reason: "tool_use",
+    usage: { input_tokens: 1, output_tokens: 1 },
+    content: [{ type: "tool_use", id: "tu_2", name, input: inputs[name] ?? {} }],
+  };
+}
 
 server.listen(PORT, () => console.log(`Mock APIs on http://localhost:${PORT}`));
