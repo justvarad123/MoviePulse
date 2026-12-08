@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "@fontsource/instrument-sans/400.css";
 import "@fontsource/instrument-sans/500.css";
 import "@fontsource/instrument-sans/600.css";
@@ -18,6 +18,8 @@ import "./dashboard.css";
 import "./themes.css";
 import "./app.css";
 import "./fresh.css";
+
+export const viewport: Viewport = { themeColor: "#f6f6fa" };
 
 export const metadata: Metadata = {
   title: "MoviePulse — profit & marketing intelligence for Indian films",

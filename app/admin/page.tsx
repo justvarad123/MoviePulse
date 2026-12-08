@@ -33,6 +33,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     ["TMDB", Boolean(env.TMDB_API_KEY), "Films, release dates, posters, trailers"],
     ["YouTube Data API", Boolean(env.YOUTUBE_API_KEY), "Trailer views, likes, comments"],
     ["Google Trends", env.TRENDS_ENABLED === "true", "Search interest and cities (unofficial, best effort)"],
+    ["Wikipedia pageviews", env.WIKI_ENABLED === "true", "Interest by language edition (Wikidata + Wikimedia, free, no key)"],
+    ["Instagram sign-in", Boolean(env.INSTAGRAM_APP_ID && env.INSTAGRAM_APP_SECRET && env.TOKEN_ENCRYPTION_KEY), env.TOKEN_ENCRYPTION_KEY ? "Producers' own accounts: reach, views, audience cities" : "Needs TOKEN_ENCRYPTION_KEY, then INSTAGRAM_APP_ID/SECRET (or producers paste a token)"],
     ["Claude API", Boolean(env.ANTHROPIC_API_KEY), `Campaign ideas (${env.ANTHROPIC_MODEL})`],
     ["Scheduled refresh", Boolean(env.CRON_SECRET), "Daily cron at /api/cron/refresh"],
   ] as const;

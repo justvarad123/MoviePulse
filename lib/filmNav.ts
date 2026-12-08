@@ -8,6 +8,7 @@ export const FILM_GROUPS: NavGroup[] = [
   {
     key: "marketing", label: "Marketing", items: [
       { slug: "markets", label: "Cities & budget" },
+      { slug: "social", label: "Instagram" },
       { slug: "campaigns", label: "Campaigns" },
       { slug: "funnel", label: "Conversion" },
       { slug: "trailer", label: "Trailer" },

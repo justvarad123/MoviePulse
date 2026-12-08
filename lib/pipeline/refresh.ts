@@ -5,13 +5,15 @@ import { env } from "@/lib/env";
 import { getMovie, discoverUpcoming, type MovieDetails } from "@/lib/sources/tmdb";
 import { getVideoStats, getComments, type VideoStats } from "@/lib/sources/youtube";
 import { fetchTrends } from "@/lib/sources/trends";
+import { findArticles, pageviews, WIKI_LANGS, type WikiLang } from "@/lib/sources/wikipedia";
+import { syncAllInstagram } from "@/lib/pipeline/social";
 import { sentimentSplit } from "@/lib/analytics/sentiment";
 import { reactionCurve } from "@/lib/analytics/reaction";
 import { pulseScore, viewsPerDay } from "@/lib/analytics/scoring";
 import { forecastOpening, calibrate, openingWeekendDays, type Calibration } from "@/lib/analytics/forecast";
 import { istDay, addDays } from "@/lib/time";
 
-const { films, snapshots, cityInterest, trailerReactions, boxOffice, jobRuns } = schema;
+const { films, snapshots, cityInterest, trailerReactions, boxOffice, jobRuns, wikiPageviews } = schema;
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 300);
 
@@ -96,17 +98,26 @@ export async function refreshFilm(filmId: number, calibration?: Calibration): Pr
     const trends = await fetchTrends(film.title);
     if (trends.error) warnings.push(`Google Trends: ${trends.error}`);
 
-    // 4. Pulse, using yesterday's (or older) snapshot for view growth.
+    // 4. Attention by language from Wikipedia (public, keyless). Pageviews lag by a day,
+    //    so the window ends yesterday; the first run back-fills 30 days of history.
+    let wikiViews7d: number | null = null;
+    if (env.WIKI_ENABLED === "true") {
+      try { wikiViews7d = await refreshWikipedia(film.id, film.tmdbId, today); }
+      catch (e) { warnings.push(`Wikipedia: ${errText(e)}`); }
+    }
+
+    // 5. Pulse, using yesterday's (or older) snapshot for view growth.
     const [prev] = await db.select({ views: snapshots.trailerViews, day: snapshots.day }).from(snapshots)
       .where(and(eq(snapshots.filmId, film.id), lt(snapshots.day, today))).orderBy(desc(snapshots.day)).limit(1);
     const vpd = stats ? viewsPerDay({ views: stats.views, day: today }, prev?.views != null ? { views: prev.views, day: prev.day } : null, stats.publishedAt) : null;
     const { pulse, parts } = pulseScore({
       views: stats?.views ?? null, viewsPerDay: vpd, likes: stats?.likes ?? null, comments: stats?.comments ?? null,
       sentiment: sentiment ? { positive: sentiment.positive, negative: sentiment.negative } : null, trendsIndex: trends.index,
+      wikiViews7d,
     });
     const hasSignal = Object.keys(parts).length > 0;
 
-    // 5. Forecast, only while the film is still ahead of release.
+    // 6. Forecast, only while the film is still ahead of release.
     const cal = calibration ?? (await currentCalibration());
     const upcoming = !film.releaseDate || film.releaseDate >= today;
     const raw = upcoming ? forecastOpening({ views: stats?.views ?? null, pulse, language: film.language }, { factor: 1, films: 0 }) : null;
@@ -115,7 +126,7 @@ export async function refreshFilm(filmId: number, calibration?: Calibration): Pr
     if (hasSignal) {
       const row = {
         trailerViews: stats?.views ?? null, trailerLikes: stats?.likes ?? null, trailerComments: stats?.comments ?? null,
-        trendsIndex: trends.index, sentimentPos: sentiment?.positive ?? null, sentimentNeu: sentiment?.neutral ?? null,
+        trendsIndex: trends.index, wikiViews7d, sentimentPos: sentiment?.positive ?? null, sentimentNeu: sentiment?.neutral ?? null,
         sentimentNeg: sentiment?.negative ?? null, commentsSampled: sentiment?.sampled ?? 0, pulse, pulseParts: parts,
         forecastLowCr: fc?.low ?? null, forecastHighCr: fc?.high ?? null, forecastRawMidCr: raw?.mid ?? null,
         calibrationFilms: cal.films,
@@ -135,6 +146,31 @@ export async function refreshFilm(filmId: number, calibration?: Calibration): Pr
     await db.update(films).set({ lastRefreshedAt: new Date(), lastError: errText(e) }).where(eq(films.id, film.id));
     return { filmId: film.id, title: film.title, pulse: null, warnings, error: errText(e) };
   }
+}
+
+/**
+ * Find the film's Wikipedia articles (via Wikidata) and store daily pageviews per language.
+ * Returns the last-7-day total, or null when the film has no article yet.
+ */
+export async function refreshWikipedia(filmId: number, tmdbId: number, today: string): Promise<number | null> {
+  const found = await findArticles(tmdbId);
+  await db.update(films).set({ wikidataId: found?.wikidataId ?? null, wikiArticles: found?.articles ?? {} }).where(eq(films.id, filmId));
+  const langs = WIKI_LANGS.filter((l) => found?.articles[l]);
+  if (!found || !langs.length) return null;
+
+  const yesterday = addDays(today, -1);
+  const [have] = await db.select({ n: sql<number>`count(*)::int` }).from(wikiPageviews).where(eq(wikiPageviews.filmId, filmId));
+  const from = addDays(yesterday, have.n > 0 ? -13 : -29);
+  let total = 0;
+  for (const lang of langs as WikiLang[]) {
+    const days = await pageviews(lang, found.articles[lang]!, from, yesterday);
+    if (days.length) {
+      await db.insert(wikiPageviews).values(days.map((d) => ({ filmId, lang, day: d.day, views: d.views })))
+        .onConflictDoUpdate({ target: [wikiPageviews.filmId, wikiPageviews.lang, wikiPageviews.day], set: { views: sql`excluded.views` } });
+    }
+    total += days.filter((d) => d.day > addDays(yesterday, -7)).reduce((a, d) => a + d.views, 0);
+  }
+  return total;
 }
 
 /** Add upcoming Indian releases from TMDB that we aren't tracking yet. */
@@ -178,6 +214,12 @@ export async function refreshAll({ budgetMs = 240_000, discover = true } = {}) {
       }
     };
     await Promise.all([worker(), worker(), worker()]);
+
+    // Connected Instagram accounts, within whatever budget is left.
+    if (Date.now() - started < budgetMs) {
+      try { detail.instagram = await syncAllInstagram({ deadline: started + budgetMs }); }
+      catch (e) { detail.instagramError = errText(e); }
+    }
 
     detail.refreshed = results.length;
     detail.remaining = queue.length;

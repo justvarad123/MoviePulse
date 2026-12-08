@@ -16,10 +16,23 @@ const schema = z.object({
   ANTHROPIC_MODEL: z.string().default("claude-sonnet-5-5"),
   ANTHROPIC_BASE_URL: z.string().url().optional(),
   TRENDS_ENABLED: z.enum(["true", "false"]).default("true"),
+  WIKI_ENABLED: z.enum(["true", "false"]).default("true"),
+
+  // Instagram (Business Login for Instagram). Without an app, producers can paste a token.
+  INSTAGRAM_APP_ID: z.string().optional(),
+  INSTAGRAM_APP_SECRET: z.string().optional(),
+  INSTAGRAM_API_VERSION: z.string().regex(/^v\d+\.\d+$/).default("v25.0"),
+  INSTAGRAM_GRAPH_URL: z.string().url().default("https://graph.instagram.com"),
+  INSTAGRAM_OAUTH_URL: z.string().url().default("https://www.instagram.com/oauth/authorize"),
+  INSTAGRAM_TOKEN_URL: z.string().url().default("https://api.instagram.com/oauth/access_token"),
+  // Any long random string. Encrypts connected-account tokens at rest; required to connect.
+  TOKEN_ENCRYPTION_KEY: z.string().min(32, "TOKEN_ENCRYPTION_KEY must be at least 32 characters").optional(),
 
   // Overridable so local development and tests can point at mock servers.
   TMDB_BASE_URL: z.string().url().default("https://api.themoviedb.org/3"),
   YOUTUBE_BASE_URL: z.string().url().default("https://www.googleapis.com/youtube/v3"),
+  WIKIDATA_BASE_URL: z.string().url().default("https://www.wikidata.org/w/api.php"),
+  WIKIMEDIA_BASE_URL: z.string().url().default("https://wikimedia.org/api/rest_v1"),
 
   // Tracked links (/go/<code>) only redirect to these hosts when set, e.g.
   // "in.bookmyshow.com,www.district.in,paytm.com". Recommended when sign-up is open.

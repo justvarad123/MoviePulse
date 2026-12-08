@@ -1,9 +1,13 @@
-// Local stand-in for TMDB, YouTube Data API and the Claude API, for development without keys
+// Local stand-in for TMDB, YouTube Data API, Wikidata/Wikimedia pageviews, Instagram and the Claude API, for development without keys
 // and for end-to-end tests. Every film, video and comment here is fictional.
 //
 //   node scripts/mock-apis.mjs            (listens on :4010)
 //   TMDB_BASE_URL=http://localhost:4010/tmdb YOUTUBE_BASE_URL=http://localhost:4010/youtube
 //   ANTHROPIC_BASE_URL=http://localhost:4010/anthropic
+//   WIKIDATA_BASE_URL=http://localhost:4010/wikidata  WIKIMEDIA_BASE_URL=http://localhost:4010/wikimedia
+//   INSTAGRAM_GRAPH_URL=http://localhost:4010/instagram/graph
+//   INSTAGRAM_OAUTH_URL=http://localhost:4010/instagram/oauth/authorize
+//   INSTAGRAM_TOKEN_URL=http://localhost:4010/instagram/oauth/access_token
 import http from "node:http";
 
 const PORT = Number(process.env.MOCK_PORT ?? 4010);
@@ -37,6 +41,31 @@ function comments(f) {
     return { text: tpl.replace("{t}", fmt(Math.max(1, Math.min(f.dur, p)))), likes: Math.round(3000 / (i + 1)) };
   });
 }
+
+// Wikipedia: which language editions have an article, and a base daily view count.
+// Kaalapani Express gets Telugu and Hindi pages too, so it reads as travelling beyond Tamil.
+const wiki = {
+  9001: { qid: "Q90001", base: 9000, langs: { en: "Dhuaan (2026 film)", hi: "धुआँ (2026 फ़िल्म)" } },
+  9002: { qid: "Q90002", base: 5200, langs: { en: "Kaalapani Express", ta: "காலாபானி எக்ஸ்பிரஸ்", te: "కాలాపాని ఎక్స్‌ప్రెస్", hi: "कालापानी एक्सप्रेस" } },
+  9003: { qid: "Q90003", base: 1400, langs: { en: "Pune 411", mr: "पुणे ४११" } },
+  9005: { qid: "Q90005", base: 15000, langs: { en: "Ranbhoomi 2", te: "రణభూమి 2", hi: "रणभूमि 2", ta: "ரணபூமி 2" } },
+};
+const langWeight = { en: 1, hi: 0.55, te: 0.8, ta: 0.7, mr: 0.6 };
+const byQid = new Map(Object.entries(wiki).map(([id, w]) => [w.qid, w]));
+const byArticle = new Map();
+for (const w of Object.values(wiki)) for (const [l, t] of Object.entries(w.langs)) byArticle.set(`${l}:${t.replaceAll(" ", "_")}`, { w, l });
+
+// Instagram: one fictional business account.
+const IG = { userId: "17841400000000001", username: "dhuaan.film", followers: 48_200 };
+const igCities = [["Mumbai, Maharashtra", 9100], ["Pune, Maharashtra", 6400], ["Delhi, Delhi", 3900], ["Lucknow, Uttar Pradesh", 2100], ["Indore, Madhya Pradesh", 1700], ["Hyderabad, Telangana", 1500], ["Bengaluru, Karnataka", 1200], ["Jaipur, Rajasthan", 900]];
+const igPosts = [
+  ["Trailer drop. 12 days to go. #Dhuaan", "REELS", 41_000, 1_900],
+  ["Behind the scenes: the chase at 1:40", "REELS", 28_500, 1_150],
+  ["First look poster", "FEED", 12_300, 410],
+  ["Meet the cast this Sunday in Pune", "FEED", 6_800, 230],
+  ["Song teaser: Raat Bhar", "REELS", 19_700, 760],
+];
+const igToken = (t) => typeof t === "string" && t.startsWith("IGAAmock");
 
 function send(res, status, body) {
   res.writeHead(status, { "content-type": "application/json" });
@@ -92,6 +121,78 @@ const server = http.createServer(async (req, res) => {
       nextPageToken: (page + 1) * 100 < all.length ? String(page + 1) : undefined,
       items: slice.map((c) => ({ snippet: { topLevelComment: { snippet: { textOriginal: c.text, likeCount: c.likes } } } })),
     });
+  }
+
+  // ---- Wikidata / Wikimedia ----
+  if (p === "/wikidata") {
+    const action = url.searchParams.get("action");
+    if (action === "query") {
+      const m2 = /P4947=(\d+)/.exec(url.searchParams.get("srsearch") ?? "");
+      const w = m2 ? wiki[m2[1]] : null;
+      return send(res, 200, { query: { search: w ? [{ title: w.qid }] : [] } });
+    }
+    if (action === "wbgetentities") {
+      const qid = url.searchParams.get("ids");
+      const w = byQid.get(qid);
+      if (!w) return send(res, 200, { entities: {} });
+      const sitelinks = Object.fromEntries(Object.entries(w.langs).map(([l, title]) => [`${l}wiki`, { site: `${l}wiki`, title }]));
+      return send(res, 200, { entities: { [qid]: { id: qid, sitelinks } } });
+    }
+  }
+  const pv = /^\/wikimedia\/metrics\/pageviews\/per-article\/(\w+)\.wikipedia\/all-access\/user\/([^/]+)\/daily\/(\d{8})00\/(\d{8})00$/.exec(p);
+  if (pv) {
+    const hit = byArticle.get(`${pv[1]}:${decodeURIComponent(pv[2])}`);
+    if (!hit) return send(res, 404, { title: "Not found." });
+    const toDate = (s) => new Date(`${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}T00:00:00Z`);
+    const items = [];
+    for (let d = toDate(pv[3]); d <= toDate(pv[4]); d = new Date(d.getTime() + 86_400_000)) {
+      const age = Math.round((Date.now() - d.getTime()) / 86_400_000);
+      // Interest climbs towards release: newer days are higher, with a weekend bump.
+      const views = Math.round(hit.w.base * (langWeight[hit.l] ?? 0.5) * (1 + (30 - Math.min(30, age)) / 25) * (d.getUTCDay() % 6 === 0 ? 1.25 : 1));
+      items.push({ project: `${hit.l}.wikipedia`, article: pv[2], granularity: "daily", timestamp: d.toISOString().slice(0, 10).replaceAll("-", "") + "00", access: "all-access", agent: "user", views });
+    }
+    return send(res, 200, { items });
+  }
+
+  // ---- Instagram (Business Login for Instagram) ----
+  if (p === "/instagram/oauth/authorize") {
+    // Stands in for the user tapping "Allow" on Instagram.
+    const back = new URL(url.searchParams.get("redirect_uri"));
+    if (url.searchParams.get("deny") === "1") { back.searchParams.set("error", "access_denied"); back.searchParams.set("error_reason", "user_denied"); }
+    else back.searchParams.set("code", "mockcode123");
+    back.searchParams.set("state", url.searchParams.get("state") ?? "");
+    res.writeHead(302, { location: back.toString() + (back.searchParams.has("code") ? "#_" : "") });
+    return res.end();
+  }
+  if (p === "/instagram/oauth/access_token" && req.method === "POST") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const f = new URLSearchParams(body);
+    if (f.get("code") !== "mockcode123" || !f.get("client_secret")) return send(res, 400, { error_type: "OAuthException", code: 400, error_message: "Invalid code" });
+    return send(res, 200, { data: [{ access_token: "IGAAmockshort", user_id: IG.userId, permissions: "instagram_business_basic,instagram_business_manage_insights" }] });
+  }
+  if (p === "/instagram/graph/access_token" || p === "/instagram/graph/refresh_access_token") {
+    if (!igToken(url.searchParams.get("access_token"))) return send(res, 400, { error: { type: "OAuthException", code: 190, message: "Invalid token" } });
+    return send(res, 200, { access_token: "IGAAmocklonglived0001", token_type: "bearer", expires_in: 5_184_000 });
+  }
+  const ig = /^\/instagram\/graph\/v[\d.]+\/([^/]+)(?:\/(insights|media))?$/.exec(p);
+  if (ig) {
+    if (!igToken(url.searchParams.get("access_token"))) return send(res, 400, { error: { type: "OAuthException", code: 190, message: "Invalid OAuth access token" } });
+    const [, node, edge] = ig;
+    if (node === "me" && !edge) return send(res, 200, { user_id: IG.userId, id: IG.userId, username: IG.username, followers_count: IG.followers, media_count: igPosts.length });
+    if (node !== IG.userId) return send(res, 400, { error: { type: "GraphMethodException", code: 100, message: "Unsupported get request" } });
+    if (edge === "media") return send(res, 200, { data: igPosts.map(([caption, type, likes, comments], i) => ({
+      id: `1790000000000000${i}`, caption, media_type: type === "REELS" ? "VIDEO" : "IMAGE", media_product_type: type,
+      timestamp: new Date(Date.now() - (i * 2 + 1) * 86_400_000).toISOString(), permalink: `https://www.instagram.com/p/mock${i}/`, like_count: likes, comments_count: comments,
+    })) });
+    if (edge === "insights") {
+      const metric = url.searchParams.get("metric") ?? "";
+      if (metric.endsWith("demographics")) {
+        return send(res, 200, { data: [{ name: metric, period: "lifetime", total_value: { breakdowns: [{ dimension_keys: ["timeframe", "city"], results: igCities.map(([c, v]) => ({ dimension_values: ["THIS_MONTH", c], value: metric.startsWith("engaged") ? Math.round(v / 6) : v })) }] } }] });
+      }
+      const totals = { reach: 182_000, views: 640_000, total_interactions: 27_400, accounts_engaged: 15_900 };
+      return send(res, 200, { data: metric.split(",").filter((m) => m in totals).map((m) => ({ name: m, period: "day", total_value: { value: totals[m] } })) });
+    }
   }
 
   // ---- Claude ----

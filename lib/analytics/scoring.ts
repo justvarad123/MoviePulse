@@ -8,12 +8,13 @@ export type PulseInput = {
   comments: number | null;
   sentiment: { positive: number; negative: number } | null; // percentages of sampled comments
   trendsIndex: number | null; // Google Trends 0–100, India, last 7 days
+  wikiViews7d?: number | null; // human Wikipedia pageviews across Indian-language editions + English
 };
 
 const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
 const logScore = (v: number, ceiling: number) => clamp((Math.log10(v + 1) / Math.log10(ceiling)) * 100);
 
-export const PULSE_WEIGHTS = { velocity: 0.3, reach: 0.2, engagement: 0.15, sentiment: 0.15, search: 0.2 } as const;
+export const PULSE_WEIGHTS = { velocity: 0.25, reach: 0.2, engagement: 0.15, sentiment: 0.15, search: 0.15, wiki: 0.1 } as const;
 
 export function pulseScore(i: PulseInput): { pulse: number; parts: Record<string, number> } {
   const parts: Record<string, number> = {};
@@ -27,6 +28,8 @@ export function pulseScore(i: PulseInput): { pulse: number; parts: Record<string
     parts.sentiment = opinionated > 0 ? clamp((i.sentiment.positive / opinionated) * 100) : 50;
   }
   if (i.trendsIndex != null) parts.search = clamp(i.trendsIndex);
+  // 7-day Wikipedia attention: ~1.4M views in a week (200k a day, a top Indian release) ≈ 100.
+  if (i.wikiViews7d != null) parts.wiki = logScore(i.wikiViews7d, 1_400_000);
 
   const keys = Object.keys(parts) as (keyof typeof PULSE_WEIGHTS)[];
   const wsum = keys.reduce((a, k) => a + PULSE_WEIGHTS[k], 0);

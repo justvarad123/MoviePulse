@@ -34,6 +34,8 @@ export const films = pgTable("films", {
   posterPath: text("poster_path"),
   backdropPath: text("backdrop_path"),
   trailerYoutubeId: text("trailer_youtube_id"),
+  wikidataId: text("wikidata_id"),
+  wikiArticles: jsonb("wiki_articles").$type<Record<string, string>>().notNull().default({}),
   trailerDurationSec: integer("trailer_duration_sec"),
   trailerPublishedAt: timestamp("trailer_published_at", { withTimezone: true }),
   tracked: boolean("tracked").notNull().default(true),
@@ -51,6 +53,7 @@ export const snapshots = pgTable("snapshots", {
   trailerLikes: bigint("trailer_likes", { mode: "number" }),
   trailerComments: bigint("trailer_comments", { mode: "number" }),
   trendsIndex: integer("trends_index"),
+  wikiViews7d: integer("wiki_views_7d"), // human Wikipedia pageviews, all tracked languages, last 7 days
   sentimentPos: real("sentiment_pos"),
   sentimentNeu: real("sentiment_neu"),
   sentimentNeg: real("sentiment_neg"),
@@ -71,6 +74,14 @@ export const cityInterest = pgTable("city_interest", {
   city: text("city").notNull(),
   value: integer("value").notNull(), // Google Trends 0–100
 }, (t) => [uniqueIndex("city_film_day_city_uq").on(t.filmId, t.day, t.city)]);
+
+/** Daily human Wikipedia pageviews per language edition, a public proxy for regional interest. */
+export const wikiPageviews = pgTable("wiki_pageviews", {
+  filmId: integer("film_id").notNull().references(() => films.id, { onDelete: "cascade" }),
+  lang: text("lang").notNull(),
+  day: date("day", { mode: "string" }).notNull(),
+  views: integer("views").notNull(),
+}, (t) => [primaryKey({ columns: [t.filmId, t.lang, t.day] })]);
 
 export type Moment = { atSec: number; label: string; share: number };
 
@@ -298,3 +309,39 @@ export const aiOutputs = pgTable("ai_outputs", {
 
 export type Campaign = typeof campaigns.$inferSelect;
 export type Partner = typeof partners.$inferSelect;
+
+// ---- Connected accounts ----------------------------------------------------------------
+// A producer connects their own film or studio account. Tokens are encrypted (lib/crypto.ts)
+// and the account's numbers stay private to that producer, like the rest of the workspace.
+
+export const socialAccounts = pgTable("social_accounts", {
+  id: serial("id").primaryKey(),
+  userId: owner(),
+  filmId: filmRef(),
+  platform: text("platform", { enum: ["instagram"] }).notNull(),
+  externalId: text("external_id").notNull(),
+  username: text("username").notNull(),
+  tokenSealed: text("token_sealed").notNull(),
+  tokenExpiresAt: timestamp("token_expires_at", { withTimezone: true }),
+  lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("social_accounts_user_film_platform_uq").on(t.userId, t.filmId, t.platform)]);
+
+export type IgCity = { city: string; value: number };
+export type IgPostRow = { id: string; caption: string; type: string; at: string; permalink: string | null; likes: number | null; comments: number | null };
+
+export const socialSnapshots = pgTable("social_snapshots", {
+  accountId: integer("account_id").notNull().references(() => socialAccounts.id, { onDelete: "cascade" }),
+  day: date("day", { mode: "string" }).notNull(),
+  followers: integer("followers"),
+  reach7d: integer("reach_7d"),
+  views7d: integer("views_7d"),
+  interactions7d: integer("interactions_7d"),
+  engaged7d: integer("engaged_7d"),
+  cityBasis: text("city_basis", { enum: ["engaged", "followers"] }),
+  cities: jsonb("cities").$type<IgCity[]>().notNull().default([]),
+  posts: jsonb("posts").$type<IgPostRow[]>().notNull().default([]),
+}, (t) => [primaryKey({ columns: [t.accountId, t.day] })]);
+
+export type SocialAccount = typeof socialAccounts.$inferSelect;

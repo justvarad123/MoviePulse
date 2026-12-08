@@ -14,7 +14,8 @@ import { fmtTime } from "@/lib/analytics/reaction";
 import { PULSE_WEIGHTS } from "@/lib/analytics/scoring";
 import { formatDay, istDay } from "@/lib/time";
 import { env } from "@/lib/env";
-import { cr } from "@/lib/format";
+import { cr, num } from "@/lib/format";
+import { LANGUAGE_NAMES } from "@/lib/sources/tmdb";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 const PART_LABELS: Record<string, string> = {
-  velocity: "View growth", reach: "Trailer reach", engagement: "Engagement", sentiment: "Comment sentiment", search: "Search interest",
+  velocity: "View growth", reach: "Trailer reach", engagement: "Engagement", sentiment: "Comment sentiment", search: "Search interest", wiki: "Wikipedia interest",
 };
 
 export default async function FilmPage({ params }: { params: Promise<{ id: string }> }) {
@@ -33,7 +34,8 @@ export default async function FilmPage({ params }: { params: Promise<{ id: strin
   if (!Number.isInteger(id) || id <= 0) notFound();
   const d = await getFilmDetail(id);
   if (!d) notFound();
-  const { film, latest, history, cities, reaction, box, opening, ideas } = d;
+  const { film, latest, history, cities, languages, wikiThrough, reaction, box, opening, ideas } = d;
+  const maxLang = Math.max(1, ...languages.map((l) => l.views7d));
   const isAdmin = user.role === "admin";
   const weekAgo = history.length > 7 ? history[history.length - 8] : null;
   const actions = await nextActions(user.id, id);
@@ -101,12 +103,12 @@ export default async function FilmPage({ params }: { params: Promise<{ id: strin
           </div>
           <div className="mp-spot-grid app-grid-2-1">
             <div className="mp-panel">
-              <h3>Buzz over the last {Math.min(history.length, 30)} days</h3>
+              <h3>{history.length > 1 ? `Buzz over the last ${Math.min(history.length, 30)} days` : "Buzz over time"}</h3>
               <PulseChart points={history.slice(-30).map((s) => ({ day: s.day, pulse: s.pulse }))} />
               <details className="app-details">
                 <summary>What makes up the score</summary>
                 <CityBars suffix="" cities={Object.entries(latest.pulseParts).map(([k, v]) => ({ city: PART_LABELS[k] ?? k, share: v }))} />
-                <p className="mp-note">Weights: {Object.entries(PULSE_WEIGHTS).map(([k, w]) => `${PART_LABELS[k].toLowerCase()} ${Math.round(w * 100)}%`).join(", ")}.</p>
+                <p className="mp-note">Weights: {Object.entries(PULSE_WEIGHTS).map(([k, w]) => `${PART_LABELS[k].toLowerCase()} ${Math.round(w * 100)}%`).join(", ")}. A source with no data is left out and the others are re-weighted.</p>
               </details>
             </div>
             <div className="mp-panel">
@@ -114,6 +116,7 @@ export default async function FilmPage({ params }: { params: Promise<{ id: strin
               {cities.length ? (
                 <CityBars suffix="" cities={cities.map((c) => ({ city: c.city, share: c.value }))} />
               ) : <p className="app-empty">Not enough search volume for a city breakdown yet.</p>}
+              <p className="fr-source">Google Trends, last 7 days. Best effort: Google has no public Trends API yet.</p>
               <Link className="mp-bracket" href={`/films/${id}/markets`}>Find low-hype cities →</Link>
               <h3 style={{ marginTop: 6 }}>Comment mood</h3>
               {latest.sentimentPos != null ? (
@@ -121,6 +124,34 @@ export default async function FilmPage({ params }: { params: Promise<{ id: strin
               ) : <p className="app-empty">Comments may be turned off on the trailer.</p>}
             </div>
           </div>
+        </section>
+      )}
+
+      {latest && (
+        <section className="mp-campaign" aria-labelledby="lang-h">
+          <div className="mp-section-head">
+            <h2 id="lang-h">Interest by language</h2>
+            <p>People reading about the film on Wikipedia, by language edition. A rising Telugu or Tamil page is an early sign the film is travelling beyond its home market.</p>
+          </div>
+          {languages.length ? (
+            <>
+              <ul className="fr-langs">
+                {languages.map((l) => {
+                  const change = l.prev7d > 0 ? Math.round(((l.views7d - l.prev7d) / l.prev7d) * 100) : null;
+                  return (
+                    <li key={l.lang}>
+                      <a href={`https://${l.lang}.wikipedia.org/wiki/${encodeURIComponent(l.article.replaceAll(" ", "_"))}`} target="_blank" rel="noreferrer">{LANGUAGE_NAMES[l.lang] ?? l.lang.toUpperCase()}</a>
+                      <span className="bar" role="img" aria-label={`${num(l.views7d)} views in 7 days`}><i style={{ width: `${Math.max(2, (l.views7d / maxLang) * 100)}%` }} /></span>
+                      <span className="delta">{num(l.views7d)}{change != null ? ` · ${change >= 0 ? "▲" : "▼"}${Math.abs(change)}%` : ""}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="fr-source">Human pageviews, 7 days to {wikiThrough ? formatDay(wikiThrough) : "yesterday"}, vs the week before. Source: Wikimedia (CC0).</p>
+            </>
+          ) : (
+            <p className="app-empty">{film.wikidataId ? "The film's Wikipedia pages have no views recorded yet." : "No Wikipedia article is linked to this film yet. New releases usually get one a few weeks before release."}</p>
+          )}
         </section>
       )}
 

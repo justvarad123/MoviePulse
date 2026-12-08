@@ -9,6 +9,7 @@ export default async function Shell({ children, film }: { children: React.ReactN
   if (!user) {
     return (
       <div className="mp-root theme-fresh app">
+        <a className="fr-skip" href="#main">Skip to content</a>
         <header className="fr-top">
           <Link href="/" className="fr-brand"><span className="fr-logo">P</span><b>MoviePulse</b></Link>
           <nav>
@@ -27,6 +28,7 @@ export default async function Shell({ children, film }: { children: React.ReactN
   ];
   return (
     <div className="mp-root theme-fresh app">
+      <a className="fr-skip" href="#main">Skip to content</a>
       <div className="fr-shell">
         <aside className="fr-side">
           <Link href="/dashboard" className="fr-brand">
@@ -42,7 +44,7 @@ export default async function Shell({ children, film }: { children: React.ReactN
         <div className="fr-main">
           <main id="main">{children}</main>
           <footer className="fr-foot">
-            <span>Data from TMDB, YouTube, Google Trends and your own reports</span>
+            <span>Data from TMDB, YouTube, Wikipedia, Google Trends, your connected Instagram and your own reports. This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
             <span>Forecasts and financial scenarios are estimates, not guarantees</span>
           </footer>
         </div>

@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { filmWithMarkets, channelPerformance } from "@/lib/workspace";
-import { SEGMENTS } from "@/lib/analytics/markets";
+import { SEGMENTS, normalizeCity } from "@/lib/analytics/markets";
+import { getInstagram } from "@/lib/socialAccounts";
+import { igCity } from "@/lib/sources/instagram";
 import { optimize, CHANNELS, CHANNEL_KEYS, type Objective } from "@/lib/analytics/optimizer";
 import { LANGUAGE_NAMES } from "@/lib/sources/tmdb";
 import ActionForm from "@/components/app/ActionForm";
@@ -29,6 +31,15 @@ export default async function MarketsPage({ params, searchParams }: { params: Pr
   const chosen = picked.map((c) => markets.find((m) => m.city === c)).filter((x) => !!x);
   const alloc = sp.budget ? optimize({ budgetLakh: budget, objective, genres: film.genres, language: film.language, cities: chosen, performance: perf }) : null;
   const lang = LANGUAGE_NAMES[film.language] ?? film.language;
+  // The producer's own Instagram audience by city, as a share of the top cities Instagram returns.
+  const ig = await getInstagram(user.id, id);
+  const igCities = ig?.latest?.cities ?? [];
+  const igTotal = igCities.reduce((a, c) => a + c.value, 0);
+  const igShare = new Map<string, number>();
+  for (const c of igCities) {
+    const k = normalizeCity(igCity(c.city));
+    igShare.set(k, (igShare.get(k) ?? 0) + Math.round((c.value / igTotal) * 1000) / 10);
+  }
 
   return (
     <>
@@ -56,7 +67,7 @@ export default async function MarketsPage({ params, searchParams }: { params: Pr
 
         <div className="app-scroll">
           <table className="app-table app-table-compact">
-            <thead><tr><th scope="col">City</th><th scope="col">Segment</th><th scope="col" className="num">Market potential</th><th scope="col" className="num">Buzz</th><th scope="col" className="num">Opportunity</th><th scope="col">What to do</th></tr></thead>
+            <thead><tr><th scope="col">City</th><th scope="col">Segment</th><th scope="col" className="num">Market potential</th><th scope="col" className="num">Buzz</th><th scope="col" className="num">Opportunity</th>{igCities.length > 0 && <th scope="col" className="num">Your Instagram</th>}<th scope="col">What to do</th></tr></thead>
             <tbody>
               {markets.slice(0, 16).map((m) => (
                 <tr key={m.city}>
@@ -65,13 +76,16 @@ export default async function MarketsPage({ params, searchParams }: { params: Pr
                   <td className="num">{m.potential}</td>
                   <td className="num">{m.buzz ?? <span className="app-muted" title="Not in Google Trends' top cities">low</span>}</td>
                   <td className="num"><b>{m.opportunity}</b></td>
+                  {igCities.length > 0 && <td className="num">{igShare.has(m.city) ? `${igShare.get(m.city)}%` : <span className="app-muted" title="Not in your top Instagram cities"><span aria-hidden>—</span><span className="sr-only">Not in your top Instagram cities</span></span>}</td>}
                   <td className="app-notes">{SEGMENTS[m.segment].action}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="mp-note">Potential: city market size × how much of it a {lang} film reaches (largest = 100). Buzz: Google Trends city interest (top city = 100). Opportunity rises with potential and falls with buzz.</p>
+        <p className="mp-note">Potential: city market size × how much of it a {lang} film reaches (largest = 100). Buzz: Google Trends city interest (top city = 100). Opportunity rises with potential and falls with buzz.{igCities.length > 0
+          ? ` Your Instagram: share of @${ig!.account.username}'s ${ig!.latest!.cityBasis === "engaged" ? "engaged audience" : "followers"} from each city.`
+          : <> <a href={`/films/${id}/social`}>Connect the film&apos;s Instagram</a> to add your own audience by city.</>}</p>
       </section>
 
       <section className="mp-campaign" aria-labelledby="opt-h">

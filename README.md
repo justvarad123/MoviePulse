@@ -14,7 +14,10 @@ Built with Next.js 15 (App Router), React 19, TypeScript, Postgres (Drizzle ORM)
   - **TMDB:** title, release date (Indian theatrical), genres, poster, official trailer
   - **YouTube Data API:** trailer views, likes, comments and duration, plus the top comments
   - **Google Trends:** search interest in India (indexed against "box office") and the top cities
-- **Pulse score (0–100).** View growth 30%, trailer reach 20%, engagement 15%, comment sentiment 15%, search interest 20%. Each part is stored with the daily snapshot and shown on the film page. A missing source is left out and the others are re-weighted.
+  - **Wikipedia:** daily human pageviews of the film's article in English and nine Indian-language Wikipedias, matched exactly through Wikidata's TMDB id (P4947). The first run back-fills 30 days.
+- **Interest by language.** The film page shows 7-day Wikipedia attention per language with week-on-week change, an early sign of a film travelling beyond its home market.
+- **Connected Instagram.** A producer connects the film's own Business or Creator account (Instagram Login OAuth, or a pasted long-lived token). MoviePulse reads 7-day reach, views and interactions, engaged-audience cities and recent posts, and adds "Your Instagram" share per city to Cities & budget. Tokens are AES-256-GCM encrypted at rest, renewed automatically before expiry, and the data stays private to that producer.
+- **Pulse score (0–100).** View growth 25%, trailer reach 20%, engagement 15%, comment sentiment 15%, search interest 15%, Wikipedia interest 10%. Each part is stored with the daily snapshot and shown on the film page. A missing source is left out and the others are re-weighted.
 - **Comment sentiment.** Likes-weighted sentiment that reads English, Hinglish and emoji.
 - **Trailer reaction curve.** Built from the timestamps viewers write in comments ("1:40 goosebumps"). The top three moments are labelled with the most-liked comment at that point and link to that second of the trailer.
 - **Opening-weekend forecast.** A transparent model v1 (`lib/analytics/forecast.ts`) based on trailer reach, Pulse and language market. It **recalibrates automatically** from the box-office numbers admins enter, and the range narrows as more films are calibrated.
@@ -48,9 +51,11 @@ The original design templates, which use fictional sample data, are still availa
 
 | Source | What it gives | Key | Cost |
 |---|---|---|---|
-| TMDB | Films, dates, posters, trailers | `TMDB_API_KEY` ([get one](https://www.themoviedb.org/settings/api)) | Free, with attribution |
+| TMDB | Films, dates, posters, trailers | `TMDB_API_KEY` ([get one](https://www.themoviedb.org/settings/api)) | Free for non-commercial use with attribution. **Charging producers makes this commercial: get a TMDB commercial licence before launch** |
 | YouTube Data API v3 | Views, likes, comments | `YOUTUBE_API_KEY` (Google Cloud console) | Free: 10,000 units/day, about 4 units per film per refresh |
 | Google Trends | Search interest, cities | none (unofficial endpoint) | Free, best effort, can be rate-limited |
+| Wikipedia (Wikidata + Wikimedia Pageviews) | Interest by language edition | none | Free; data is CC0, fine for commercial use |
+| Instagram API with Instagram Login | The producer's own reach, views, audience cities, posts | `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `TOKEN_ENCRYPTION_KEY` | Free; needs a Meta app with `instagram_business_basic` and `instagram_business_manage_insights` |
 | Claude API | Campaign ideas | `ANTHROPIC_API_KEY` | Pay per use, only when someone clicks Generate |
 
 Each source fails independently. If one is down or unconfigured, the refresh continues, the reason is recorded on the film and in the admin job log, and the Pulse re-weights.
@@ -91,7 +96,8 @@ npm run refresh                      # or use the admin button
 | Command | What it does |
 |---|---|
 | `npm run dev` / `build` / `start` | Next.js |
-| `npm test` | Unit tests for sentiment, reaction curve, Pulse and forecast |
+| `npm test` | Unit tests: analytics, Wikipedia and Instagram clients, token encryption, OAuth state |
+| `npm run test:e2e` | Playwright end-to-end suite (see below) |
 | `npm run typecheck` | TypeScript |
 | `npm run db:generate` | Create a migration after editing `lib/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations |
@@ -121,17 +127,32 @@ scripts/                    mock APIs, CLI refresh
 tests/                      Vitest
 ```
 
+## End-to-end tests
+
+Playwright runs the production build against a real Postgres and the mock APIs, so every source (TMDB, YouTube, Wikipedia, Instagram OAuth and insights, Claude) goes through the production code paths with fictional data.
+
+```bash
+npx playwright install chromium         # once
+createdb moviepulse_e2e                 # the name must contain "e2e" or "test": it's wiped each run
+E2E_DATABASE_URL=postgres://user:pass@localhost:5432/moviepulse_e2e npm run test:e2e
+npm run test:e2e:report                 # HTML report, traces for failures
+```
+
+Covered: the cron endpoint and its secret, sign-up/sign-in/sign-out and validation, every film page rendering without console errors, Pulse and interest by language, Claude ideas, slate, the full Instagram OAuth flow (connect, cancel, forged state, sync, disconnect with confirmation), producer data isolation, the Markets Instagram column, keyboard skip link and labelled fields, and a phone-sized layout with no sideways scrolling.
+
 ## Security notes
 
 - Passwords are hashed with bcrypt (cost 12). Sessions are random 256-bit tokens; only their SHA-256 is stored. Cookies are HttpOnly, SameSite=Lax and Secure in production.
 - Sign-in and sign-up are rate-limited per email and per IP. Timing doesn't reveal whether an account exists.
 - Every page and server action checks the session on the server, and admin actions check the role.
+- Instagram tokens are encrypted with AES-256-GCM (key from `TOKEN_ENCRYPTION_KEY`) and never logged. The OAuth `state` is HMAC-signed, bound to the user and film, time-limited and checked against an HttpOnly cookie.
 - The cron endpoint uses a constant-time secret comparison. Security headers (HSTS, frame-deny, nosniff) are set in `next.config.mjs`.
 
 ## Limitations to know
 
 - Forecasts are model estimates. Until a few films have actual opening-weekend numbers entered, the range is deliberately wide (±30%).
-- Google Trends is unofficial and can block cloud IPs. If that happens, Pulse runs on the other four signals.
-- Instagram, X and actual ticketing data aren't included, because those APIs are paid or closed. Booking-page visits, tickets, screens, occupancy, campaign impressions and competitor moves are entered by the team until ticketing and exhibitor data partnerships exist.
+- Google Trends is unofficial and can block cloud IPs. If that happens, Pulse runs on the other signals. Google's official Trends API is an invite-only alpha and gives state-level (not city-level) regions; apply for access and switch when it opens.
+- Instagram only covers accounts the producer connects; it never reads other accounts or hashtags. City breakdowns need at least 100 followers or 100 engagements a month (Instagram's rule). Instagram sign-in needs a Meta app in Live mode, which requires Meta's app review.
+- Reddit isn't used: its Data API needs written approval and a contract for commercial use. X and ticketing data aren't included either, because those APIs are paid or closed. Booking-page visits, tickets, screens, occupancy, campaign impressions and competitor moves are entered by the team until ticketing and exhibitor data partnerships exist.
 - City market sizes, channel costs and partnership values are planning benchmarks, not measured data.
 - Set `LINK_ALLOWED_HOSTS` in production so tracking links can only redirect to ticketing sites.

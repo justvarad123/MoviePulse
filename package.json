@@ -14,7 +14,9 @@
     "db:migrate": "tsx lib/db/migrate.ts",
     "vercel-build": "tsx lib/db/migrate.ts && next build",
     "mock-apis": "node scripts/mock-apis.mjs",
-    "refresh": "tsx --conditions=react-server scripts/refresh.mts"
+    "refresh": "tsx --conditions=react-server scripts/refresh.mts",
+    "test:e2e": "playwright test",
+    "test:e2e:report": "playwright show-report"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -37,6 +39,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

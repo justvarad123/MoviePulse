@@ -4,8 +4,9 @@ import { and, asc, desc, eq, inArray, sql, gte, isNull, or } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { istDay, addDays, daysBetween } from "@/lib/time";
 import { openingWeekendDays } from "@/lib/analytics/forecast";
+import { attention, type WikiLang } from "@/lib/sources/wikipedia";
 
-const { films, snapshots, cityInterest, trailerReactions, boxOffice, campaignIdeas, watchlist } = schema;
+const { films, snapshots, cityInterest, trailerReactions, boxOffice, campaignIdeas, watchlist, wikiPageviews } = schema;
 
 export type FilmCard = Awaited<ReturnType<typeof listFilms>>[number];
 
@@ -58,6 +59,18 @@ export async function getFilmDetail(id: number) {
   const [reaction] = await db.select().from(trailerReactions).where(eq(trailerReactions.filmId, id));
   const box = await db.select().from(boxOffice).where(eq(boxOffice.filmId, id)).orderBy(asc(boxOffice.day));
 
+  // Wikipedia attention by language: last 7 days vs the 7 before.
+  const wikiRows = await db.select().from(wikiPageviews)
+    .where(and(eq(wikiPageviews.filmId, id), gte(wikiPageviews.day, addDays(today, -16)))).orderBy(asc(wikiPageviews.day));
+  const wikiLast = wikiRows.at(-1)?.day ?? null;
+  const articles = film.wikiArticles ?? {};
+  const languages = wikiLast
+    ? attention(Object.keys(articles).map((lang) => ({
+        lang: lang as WikiLang, article: articles[lang],
+        days: wikiRows.filter((r) => r.lang === lang).map((r) => ({ day: r.day, views: r.views })),
+      })), wikiLast)
+    : [];
+
   const ideas = await db.select().from(campaignIdeas).where(eq(campaignIdeas.filmId, id)).orderBy(desc(campaignIdeas.createdAt), asc(campaignIdeas.id));
   const latestBatch = ideas[0]?.batchId;
 
@@ -75,7 +88,7 @@ export async function getFilmDetail(id: number) {
   }
 
   return {
-    film, history, latest, cities, reaction: reaction ?? null, box, opening,
+    film, history, latest, cities, languages, wikiThrough: wikiLast, reaction: reaction ?? null, box, opening,
     ideas: ideas.filter((i) => i.batchId === latestBatch),
     ideasGeneratedAt: ideas[0]?.createdAt ?? null,
     daysToRelease: film.releaseDate ? daysBetween(today, film.releaseDate) : null,
