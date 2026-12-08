@@ -80,7 +80,7 @@ test.describe("releases and film overview", () => {
   test("every film page renders without errors", async ({ page }) => {
     const errors = trackErrors(page);
     const id = await openFilm(page, "Ranbhoomi 2");
-    for (const tab of ["money", "markets", "playbook", "tickets", "social", "campaigns", "funnel", "trailer", "partners", "autopilot", "theatres", "competitors"]) {
+    for (const tab of ["money", "markets", "growth", "playbook", "tickets", "social", "campaigns", "funnel", "trailer", "partners", "autopilot", "theatres", "competitors"]) {
       const res = await page.goto(`/films/${id}/${tab}`);
       expect(res?.status(), tab).toBe(200);
       await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();

@@ -43,6 +43,13 @@
       "when": 1796735104088,
       "tag": "0005_ticket_sales",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796738206313,
+      "tag": "0006_growth_tests",
+      "breakpoints": true
     }
   ]
 }

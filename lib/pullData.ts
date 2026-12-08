@@ -100,7 +100,7 @@ export async function pullInputs(userId: string, filmId: number) {
     trends: fm.cities.length > 0, trendHistory: weekAgo.size > 0, instagram: igShares.size > 0, campaigns: spend.size > 0,
     tickets: bookingShares.size > 0, theatres: latestTheatre.size > 0, wikipedia: langMomentum.size > 0,
   };
-  return { fm, context, diagnosed, learned, sources, campaignsTotal: allCampaigns.filter((c) => c.spentLakh > 0).length };
+  return { fm, context, evidence, diagnosed, learned, sources, campaignsTotal: allCampaigns.filter((c) => c.spentLakh > 0).length };
 }
 
 // ---- City briefs (Claude) ----------------------------------------------------------------------

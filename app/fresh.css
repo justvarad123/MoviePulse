@@ -339,3 +339,30 @@
 .theme-fresh .fr-brief { background: var(--bg); border-radius: 12px; padding: 12px 14px; font-size: 14px; display: grid; gap: 6px; }
 .theme-fresh .fr-brief p, .theme-fresh .fr-brief ul { margin: 0; }
 .theme-fresh .fr-brief ul { padding-left: 18px; display: grid; gap: 4px; }
+
+/* Growth engine */
+.theme-fresh .fr-strategy { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.theme-fresh .fr-stat { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: grid; gap: 4px; align-content: start; }
+.theme-fresh .fr-stat small { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.theme-fresh .fr-stat b { font-size: 20px; letter-spacing: -.01em; }
+.theme-fresh .fr-stat .app-badge { justify-self: start; }
+.theme-fresh .fr-strategy-why { grid-column: 1 / -1; margin: 4px 0 0; color: var(--ink-2); font-size: 14px; }
+.theme-fresh .fr-approve { border: 2px solid var(--accent); }
+.theme-fresh .fr-approve-item { border-top: 1px solid var(--line); padding: 12px 0; }
+.theme-fresh .fr-approve-item p { margin: 0 0 6px; }
+.theme-fresh .fr-approve-item .app-inline { display: flex; gap: 8px; flex-wrap: wrap; }
+.theme-fresh .fr-options { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.theme-fresh .fr-option { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: grid; gap: 10px; }
+.theme-fresh .fr-option header { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.theme-fresh .fr-option h3 { margin: 0 0 6px; font-size: 18px; }
+.theme-fresh .fr-dl { margin: 0; display: grid; gap: 6px; }
+.theme-fresh .fr-dl div { display: grid; grid-template-columns: 130px 1fr; gap: 10px; font-size: 14px; }
+.theme-fresh .fr-dl dt { color: var(--muted); font-weight: 600; }
+.theme-fresh .fr-dl dd { margin: 0; }
+.theme-fresh .fr-option details { font-size: 13px; color: var(--muted); }
+.theme-fresh .fr-gaps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.theme-fresh .fr-gaps li { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.theme-fresh .fr-gaps small { display: block; color: var(--muted); font-size: 12px; }
+.theme-fresh .fr-gaps .app-badge { white-space: nowrap; }
+.theme-fresh .fr-add { margin-top: 12px; }
+@media (max-width: 560px) { .theme-fresh .fr-dl div { grid-template-columns: 1fr; gap: 2px; } }

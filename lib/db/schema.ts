@@ -228,7 +228,7 @@ export const campaigns = pgTable("campaigns", {
   deliverablesDone: integer("deliverables_done").notNull().default(0),
   startDay: date("start_day", { mode: "string" }),
   endDay: date("end_day", { mode: "string" }),
-  source: text("source", { enum: ["manual", "optimizer", "autopilot", "playbook"] }).notNull().default("manual"),
+  source: text("source", { enum: ["manual", "optimizer", "autopilot", "playbook", "growth"] }).notNull().default("manual"),
   notes: text("notes"),
   createdAt: createdAt(),
 }, (t) => [index("campaigns_user_film_idx").on(t.userId, t.filmId)]);
@@ -410,3 +410,25 @@ export const ticketSales = pgTable("ticket_sales", {
   uniqueIndex("ticket_sales_uq").on(t.userId, t.filmId, t.source, t.reportDay, t.showDate, t.city, t.cinema),
   index("ticket_sales_film_idx").on(t.userId, t.filmId, t.showDate),
 ]);
+
+// Growth-engine incrementality tests: one campaign city vs a similar control city.
+export const experiments = pgTable("experiments", {
+  id: serial("id").primaryKey(),
+  userId: owner(),
+  filmId: filmRef(),
+  campaignId: integer("campaign_id").references(() => campaigns.id, { onDelete: "set null" }),
+  name: text("name").notNull(),
+  hypothesis: text("hypothesis").notNull().default(""),
+  segment: text("segment"),
+  channel: text("channel").notNull(),
+  testCity: text("test_city").notNull(),
+  controlCity: text("control_city").notNull(),
+  metric: text("metric", { enum: ["buzz", "bookings"] }).notNull(),
+  budgetLakh: real("budget_lakh").notNull().default(0),
+  startDay: date("start_day", { mode: "string" }).notNull(),
+  endDay: date("end_day", { mode: "string" }).notNull(),
+  predictedTickets: jsonb("predicted_tickets").$type<{ low: number; mid: number; high: number } | null>(),
+  status: text("status", { enum: ["pending", "approved", "stopped"] }).notNull().default("pending"),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [index("experiments_user_film_idx").on(t.userId, t.filmId)]);

@@ -49,6 +49,18 @@ Engines are pure and unit-tested in `lib/analytics/` (`finance`, `markets`, `opt
 
 The original design templates, which use fictional sample data, are still available at `/templates`.
 
+## Growth Engine (CAGE: Cinema Audience Growth Engine)
+
+`/films/[id]/growth` builds on the Pull Engine and turns it into a decision tool. The logic is in `lib/analytics/cage.ts` (pure, unit-tested) and the data in `lib/growthData.ts`.
+
+1. **City Opportunity Score.** COS = 0.30·A + 0.25·D + 0.15·I + 0.15·C + 0.15·R, where A is addressable audience, D unmet demand, I interest signals, C conversion potential and R reachability. The score is then held back by constraints: too few shows, competing releases (from the release planner) or a weak reception.
+2. **Audience gap detection.** Shows which audience isn't responding: young, family, local-language or mass. Each is read from the signal that proxies it, and the page says "not measured" when there's no signal.
+3. **Campaign impact prediction.** Expected *incremental* tickets as a range, based on channel benchmarks × audience fit × timing × learned weights. Those tickets are valued at the producer's per-ticket share from the Money terms (after GST, exhibitor and distributor). Options are ranked by return per rupee, and every assumption is shown.
+4. **Next ₹50,000.** Marginal return per option given what's already planned, with reach saturation.
+5. **Incrementality tests.** Each option can become a test: a draft campaign in the test city plus a similar control city where nothing runs. It waits for producer approval, then is measured by difference-in-differences against the 14 days before. Test outcomes feed back into channel weights (Beta prior).
+
+Benchmarks are conservative starting priors. The producer's own tracked results and tests replace them over time, and that dataset is the moat.
+
 ## Audience Pull Engine (low-hype cities)
 
 `/films/[id]/playbook` answers "this city is cold, what pulls people in?" in four steps. The logic is in `lib/analytics/pull.ts` (pure, unit-tested) and the data comes from `lib/pullData.ts`.
