@@ -49,6 +49,17 @@ Engines are pure and unit-tested in `lib/analytics/` (`finance`, `markets`, `opt
 
 The original design templates, which use fictional sample data, are still available at `/templates`.
 
+## Audience Pull Engine (low-hype cities)
+
+`/films/[id]/playbook` answers "this city is cold, what pulls people in?" in four steps. The logic is in `lib/analytics/pull.ts` (pure, unit-tested) and the data comes from `lib/pullData.ts`.
+
+1. **Diagnose.** Each city's evidence (search buzz and its week-on-week trend, Instagram share against expected share, campaign clicks and spend, advance-booking share, shows share and occupancy, and Wikipedia momentum in the city's language) is turned into one cause: not on the radar, language barrier, interest fading, aware but not booking, not enough shows, needs word of mouth, weak reception, or momentum. Confidence rises with the number of signals present.
+2. **Prescribe.** Seventeen tactics, each scored by how well it fixes that cause, whether there is still time before release, city tier, genre, language and what has worked before.
+3. **Plan.** Greedy budget allocation. Each tactic first gets its minimum, then extra money earns less and less. No city takes more than 35%. Every line has dates, a checkpoint, a KPI and a stop rule. One click turns the plan into draft campaigns with tracking links.
+4. **Learn.** The producer's own campaign results (clicks per lakh by channel) adjust tactic weights. The adjustment is shrunk toward neutral until there is enough evidence and clamped to 0.6–1.6.
+
+**IP note.** Indian patent law (Patents Act s.3(k)) excludes business methods and algorithms per se, so the engine is protected as a trade secret: the weights, playbook and learned data stay server-side and are never sent to the browser. Talk to a patent attorney before publishing details if you want to explore a claim on a technical implementation.
+
 ## Data sources and keys
 
 | Source | What it gives | Key | Cost |

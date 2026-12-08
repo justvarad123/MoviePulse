@@ -297,6 +297,16 @@ function mockTool(name) {
     },
     save_creator_proposal: { subject: "Collab for our Friday release", message: "Hi! We loved your recent videos and think your audience would enjoy our film.", deliverables: ["1 reel at T-14", "2 stories at T-3"], suggestedFee: "₹1.5L" },
     save_brand_proposal: { subject: "Co-promotion for a youth release", pitch: "Our audience overlaps yours in Pune and Mumbai.", activations: ["Co-branded reel", "Ticket offer in app"], valueExchange: "Brand visibility in exchange for ₹10L in media" },
+    save_city_brief: {
+      angle: "Make the film feel local: Pune's own college crowd and its slang.",
+      hooks: [
+        { line: "Pune, Friday cha plan fix?", language: "Marathi", where: "Reel opener and poster line" },
+        { line: "Kothrud to Camp, sab bolenge: Dhuaan dekha?", language: "Hinglish", where: "Creator caption" },
+      ],
+      creatorBrief: "Pick 3 Pune creators (college, food, comedy). Each reacts to the 1:40 chase in their own style and ends with the city booking link.",
+      offer: "First-week student offer at two Pune multiplexes, redeemed with a college ID.",
+      avoid: ["Generic Mumbai shots", "Hindi-only captions"],
+    },
     save_marketing_plan: {
       summary: "Build awareness in the low-hype big markets first, then convert in the hot cities in release week.",
       segments: [{ name: "Cold big markets", cities: ["Mumbai"], insight: "Large audience, little search interest yet." }],

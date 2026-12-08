@@ -34,7 +34,7 @@ export async function nextActions(userId: string, filmId: number): Promise<NextA
   const growNames = grow.map((g) => g.city);
   const coveredCities = new Set(camps.map((c) => c.city));
   if (grow.length && !growNames.some((c) => coveredCities.has(c)))
-    out.push({ title: `Build buzz in ${growNames.join(", ")}`, detail: "Big markets for this film where people aren't searching for it yet. This is where extra marketing money has the most room to grow ticket sales.", href: `${base}/markets?budget=20`, cta: "Plan the budget", tone: "info" });
+    out.push({ title: `Build buzz in ${growNames.join(", ")}`, detail: "Big markets for this film where people aren't searching for it yet. This is where extra marketing money has the most room to grow ticket sales.", href: `${base}/playbook`, cta: "See what will pull them in", tone: "info" });
 
   const drafts = camps.filter((c) => c.status === "draft");
   if (drafts.length) out.push({ title: `Approve ${drafts.length} draft campaign${drafts.length > 1 ? "s" : ""}`, detail: "They're ready with tracking links but not part of the plan until you approve them.", href: `${base}/campaigns`, cta: "Review", tone: "info" });

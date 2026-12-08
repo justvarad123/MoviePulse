@@ -228,7 +228,7 @@ export const campaigns = pgTable("campaigns", {
   deliverablesDone: integer("deliverables_done").notNull().default(0),
   startDay: date("start_day", { mode: "string" }),
   endDay: date("end_day", { mode: "string" }),
-  source: text("source", { enum: ["manual", "optimizer", "autopilot"] }).notNull().default("manual"),
+  source: text("source", { enum: ["manual", "optimizer", "autopilot", "playbook"] }).notNull().default("manual"),
   notes: text("notes"),
   createdAt: createdAt(),
 }, (t) => [index("campaigns_user_film_idx").on(t.userId, t.filmId)]);
@@ -298,7 +298,7 @@ export const aiOutputs = pgTable("ai_outputs", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: owner(),
   filmId: filmRef(),
-  kind: text("kind", { enum: ["trailer", "creator_proposal", "brand_proposal", "autopilot"] }).notNull(),
+  kind: text("kind", { enum: ["trailer", "creator_proposal", "brand_proposal", "autopilot", "city_brief"] }).notNull(),
   status: text("status", { enum: ["draft", "approved"] }).notNull().default("draft"),
   inputs: jsonb("inputs").$type<Record<string, unknown>>().notNull().default({}),
   content: jsonb("content").$type<Record<string, unknown>>().notNull(),

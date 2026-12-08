@@ -12,6 +12,8 @@ import { optimize, CHANNELS, type Objective, type Allocation } from "@/lib/analy
 import { shortlistCreators, type Creator } from "@/lib/analytics/partners";
 import { promoTimeline } from "@/lib/analytics/release";
 import { SEGMENTS } from "@/lib/analytics/markets";
+import { DIAGNOSES } from "@/lib/analytics/pull";
+import { pullInputs } from "@/lib/pullData";
 import { filmWithMarkets, channelPerformance, listPartners, getCampaigns } from "@/lib/workspace";
 import { newCode } from "@/lib/codes";
 
@@ -153,7 +155,14 @@ export async function runAutopilot(_: ActionState, form: FormData): Promise<Acti
   const timeline = fm.film.releaseDate
     ? promoTimeline(fm.film.releaseDate, chosen.filter((c) => c.segment === "grow").map((c) => c.city), chosen.filter((c) => c.segment !== "grow").map((c) => c.city))
     : [];
-  const segments = chosen.map((c) => ({ city: c.city, segment: SEGMENTS[c.segment].label, potential: c.potential, buzz: c.buzz, action: SEGMENTS[c.segment].action }));
+  // Use the Pull Engine's diagnosis for each city, so the plan addresses why the city is cold.
+  const pull = await pullInputs(user.id, d.filmId);
+  const segments = chosen.map((c) => {
+    const dx = pull?.diagnosed.find((x) => x.city === c.city);
+    return dx
+      ? { city: c.city, segment: DIAGNOSES[dx.diagnosis].label, potential: c.potential, buzz: c.buzz, action: `${DIAGNOSES[dx.diagnosis].meaning} Evidence: ${dx.evidence.slice(0, 3).join("; ")}.` }
+      : { city: c.city, segment: SEGMENTS[c.segment].label, potential: c.potential, buzz: c.buzz, action: SEGMENTS[c.segment].action };
+  });
 
   // 5. Strategy and content briefs from Claude, if configured.
   let strategy: AutopilotPlan["strategy"] = null;
