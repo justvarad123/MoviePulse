@@ -372,3 +372,41 @@ export const apiUsage = pgTable("api_usage", {
   source: text("source").notNull(),
   calls: integer("calls").notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.day, t.source] })]);
+
+// ---- Ticket-sales reports (producer-uploaded) ------------------------------------------------
+// Daily reports a producer or distributor already receives from ticketing partners or cinemas.
+// Each row is a snapshot: as of reportDay, `tickets` were sold for shows on showDate.
+// Private to the uploader, like the rest of the workspace.
+
+export const ticketImports = pgTable("ticket_imports", {
+  id: serial("id").primaryKey(),
+  userId: owner(),
+  filmId: filmRef(),
+  fileName: text("file_name").notNull(),
+  source: text("source", { enum: ["bookmyshow", "district", "exhibitor", "other"] }).notNull(),
+  reportDay: date("report_day", { mode: "string" }).notNull(),
+  rows: integer("rows").notNull(),
+  skipped: integer("skipped").notNull().default(0),
+  createdAt: createdAt(),
+});
+
+export const ticketSales = pgTable("ticket_sales", {
+  id: serial("id").primaryKey(),
+  importId: integer("import_id").notNull().references(() => ticketImports.id, { onDelete: "cascade" }),
+  userId: owner(),
+  filmId: filmRef(),
+  source: text("source", { enum: ["bookmyshow", "district", "exhibitor", "other"] }).notNull(),
+  reportDay: date("report_day", { mode: "string" }).notNull(),
+  showDate: date("show_date", { mode: "string" }).notNull(),
+  city: text("city").notNull(),
+  cinema: text("cinema").notNull().default(""),
+  screens: integer("screens"),
+  shows: integer("shows"),
+  seats: integer("seats"),
+  tickets: integer("tickets"),
+  grossInr: real("gross_inr"),
+  occupancyPct: real("occupancy_pct"),
+}, (t) => [
+  uniqueIndex("ticket_sales_uq").on(t.userId, t.filmId, t.source, t.reportDay, t.showDate, t.city, t.cinema),
+  index("ticket_sales_film_idx").on(t.userId, t.filmId, t.showDate),
+]);

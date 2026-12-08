@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useRef } from "react";
 import { Submit } from "@/components/app/forms";
 
-type State = { ok?: string; error?: string } | undefined;
+type State = { ok?: string; error?: string; details?: string[] } | undefined;
 
 /**
  * A form bound to a server action that returns { ok } or { error }. Shows a pending state,
@@ -26,6 +26,9 @@ export default function ActionForm({
         {state?.error && <span className="app-error">{state.error}</span>}
         {state?.ok && <span className="app-ok">{state.ok}</span>}
       </p>
+      {state?.details && state.details.length > 0 && (
+        <ul className="app-status-details">{state.details.map((d) => <li key={d}>{d}</li>)}</ul>
+      )}
     </form>
   );
 }

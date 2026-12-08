@@ -96,6 +96,36 @@ export async function getTheatreStats(userId: string, filmId: number) {
   return db.select().from(theatreStats).where(and(eq(theatreStats.userId, userId), eq(theatreStats.filmId, filmId))).orderBy(desc(theatreStats.day), asc(theatreStats.city));
 }
 
+// ---- Ticket sales ------------------------------------------------------------------------
+
+/** This producer's imported ticket-sales rows and import log for one film. */
+export async function getTicketData(userId: string, filmId: number) {
+  const { ticketSales: t, ticketImports: i } = schema;
+  const [rows, imports] = await Promise.all([
+    db.select({
+      reportDay: t.reportDay, showDate: t.showDate, city: t.city, cinema: t.cinema, screens: t.screens, shows: t.shows,
+      seats: t.seats, tickets: t.tickets, grossInr: t.grossInr, occupancyPct: t.occupancyPct,
+    }).from(t).where(and(eq(t.userId, userId), eq(t.filmId, filmId))),
+    db.select().from(i).where(and(eq(i.userId, userId), eq(i.filmId, filmId))).orderBy(desc(i.createdAt)),
+  ]);
+  return { rows, imports };
+}
+
+/**
+ * Opening-day advance bookings for this producer's other films, by days before release, so a
+ * new film's pace can be compared with the producer's own history.
+ */
+export async function otherOpeningPaces(userId: string, filmId: number) {
+  const { ticketSales: t } = schema;
+  return db.select({
+    filmId: t.filmId, title: schema.films.title, reportDay: t.reportDay,
+    daysBefore: sql<number>`(${schema.films.releaseDate} - ${t.reportDay})::int`,
+    tickets: sql<number>`coalesce(sum(${t.tickets}), 0)::int`,
+  }).from(t).innerJoin(schema.films, eq(schema.films.id, t.filmId))
+    .where(and(eq(t.userId, userId), sql`${t.filmId} <> ${filmId}`, sql`${t.showDate} = ${schema.films.releaseDate}`, sql`${t.reportDay} < ${t.showDate}`))
+    .groupBy(t.filmId, schema.films.title, schema.films.releaseDate, t.reportDay);
+}
+
 // ---- Competitors -------------------------------------------------------------------------
 
 export async function getCompetitorIds(userId: string, filmId: number) {

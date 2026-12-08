@@ -18,6 +18,7 @@ export const FILM_GROUPS: NavGroup[] = [
   },
   {
     key: "release", label: "Release", items: [
+      { slug: "tickets", label: "Ticket sales" },
       { slug: "theatres", label: "Theatres" },
       { slug: "competitors", label: "Competitors" },
     ],

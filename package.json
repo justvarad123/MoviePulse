@@ -2,7 +2,7 @@
   "name": "moviepulse",
   "version": "0.1.0",
   "private": true,
-  "description": "MoviePulse \u2014 AI cinema intelligence & marketing platform for Indian films",
+  "description": "MoviePulse — AI cinema intelligence & marketing platform for Indian films",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -34,6 +34,7 @@
     "postgres": "^3.4.10",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "read-excel-file": "9.3.25",
     "sentiment": "^5.0.2",
     "server-only": "^0.0.1",
     "zod": "^4.6.7"

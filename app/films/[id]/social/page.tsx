@@ -96,7 +96,7 @@ export default async function SocialPage({ params, searchParams }: { params: Pro
           <div className="mp-panel">
             <h3>Reach over time</h3>
             {history.filter((h) => h.reach7d != null).length >= 2 ? (
-              <MultiLine series={[{ name: "7-day reach", strong: true, points: history.filter((h) => h.reach7d != null).map((h) => ({ day: h.day, v: h.reach7d! })) }]} />
+              <MultiLine label="Instagram 7-day reach over time" series={[{ name: "7-day reach", strong: true, points: history.filter((h) => h.reach7d != null).map((h) => ({ day: h.day, v: h.reach7d! })) }]} />
             ) : <p className="app-empty">The trend appears after a second daily sync.</p>}
             <p className="mp-note">Compare with <a href={`/films/${id}/markets`}>Cities &amp; budget</a>: a city where your audience is strong but search buzz is low is a cheap place to convert.</p>
           </div>

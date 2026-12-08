@@ -46,21 +46,46 @@ export function Waterfall({ steps, unit = "₹ Cr" }: { steps: { label: string; 
   );
 }
 
-/** Several Pulse lines on one time axis (competitor comparison). */
-export function MultiLine({ series }: { series: { name: string; points: { day: string; v: number }[]; strong?: boolean }[] }) {
+/** Round up to a readable axis maximum (1, 2, 2.5 or 5 times a power of ten). */
+function niceMax(v: number) {
+  if (v <= 0) return 1;
+  const p = 10 ** Math.floor(Math.log10(v));
+  return ([1, 2, 2.5, 5, 10].find((m) => m * p >= v) ?? 10) * p;
+}
+const compact = (v: number) => (v >= 1e7 ? `${+(v / 1e7).toFixed(1)}Cr` : v >= 1e5 ? `${+(v / 1e5).toFixed(1)}L` : v >= 1e3 ? `${+(v / 1e3).toFixed(1)}k` : `${Math.round(v)}`);
+
+/**
+ * Lines on one time axis. Scores (all values 0-100, e.g. Pulse) keep a fixed 0-100 scale so
+ * films compare fairly; anything else (tickets, reach) scales to its data with labelled gridlines.
+ */
+export function MultiLine({ series, label = "Pulse over time for the film and its competitors" }: {
+  series: { name: string; points: { day: string; v: number }[]; strong?: boolean }[]; label?: string;
+}) {
   const W = 640, H = 220, pad = 24;
   const days = [...new Set(series.flatMap((s) => s.points.map((p) => p.day)))].sort();
   if (days.length < 2) return <p className="app-empty">Needs at least two days of data.</p>;
-  const x = (d: string) => pad + (days.indexOf(d) / (days.length - 1)) * (W - pad * 2);
-  const y = (v: number) => pad + (1 - v / 100) * (H - pad * 2);
+  const peak = Math.max(...series.flatMap((s) => s.points.map((p) => p.v)), 0);
+  const score = peak <= 100 && series.every((s) => s.points.every((p) => p.v >= 0));
+  const top = score ? 100 : niceMax(peak * 1.05);
+  const left = score ? pad : 52;
+  const x = (d: string) => left + (days.indexOf(d) / (days.length - 1)) * (W - left - pad);
+  const y = (v: number) => pad + (1 - v / top) * (H - pad * 2);
   const dash = ["", "6 4", "2 3", "10 4 2 4", "1 5"];
   return (
     <figure className="app-multiline">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Pulse over time for the film and its competitors">
-        {[25, 50, 75].map((g) => <line key={g} x1={pad} x2={W - pad} y1={y(g)} y2={y(g)} stroke="var(--chart-grid)" />)}
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
+        {[0.25, 0.5, 0.75].map((g) => (
+          <g key={g}>
+            <line x1={left} x2={W - pad} y1={y(top * g)} y2={y(top * g)} stroke="var(--chart-grid)" />
+            {!score && <text x={left - 8} y={y(top * g) + 4} textAnchor="end" fontSize="11" fill="var(--muted)">{compact(top * g)}</text>}
+          </g>
+        ))}
         {series.map((s, i) => (
-          <path key={s.name} fill="none" stroke={s.strong ? "var(--red)" : "var(--ink)"} strokeWidth={s.strong ? 3 : 1.5} strokeDasharray={s.strong ? "" : dash[i % dash.length]}
-            d={s.points.map((p, j) => `${j ? "L" : "M"}${x(p.day).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ")} />
+          <g key={s.name}>
+            <path fill="none" stroke={s.strong ? "var(--red)" : "var(--ink)"} strokeWidth={s.strong ? 3 : 1.5} strokeDasharray={s.strong ? "" : dash[i % dash.length]}
+              d={s.points.map((p, j) => `${j ? "L" : "M"}${x(p.day).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ")} />
+            {s.points.length <= 12 && s.points.map((p) => <circle key={p.day} cx={x(p.day)} cy={y(p.v)} r={s.strong ? 3.5 : 2.5} fill={s.strong ? "var(--red)" : "var(--ink)"} />)}
+          </g>
         ))}
       </svg>
       <figcaption>

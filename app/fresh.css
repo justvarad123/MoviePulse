@@ -312,3 +312,7 @@
 .theme-fresh .fr-threads { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .theme-fresh .fr-threads li { display: grid; gap: 3px; font-size: 14.5px; line-height: 1.35; }
 .theme-fresh .fr-threads .meta { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.theme-fresh .fr-subhead { font-size: 16px; font-weight: 600; margin: 22px 0 6px; }
+.theme-fresh .app-status-details { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); display: grid; gap: 2px; }
+.theme-fresh .fr-import { border: 1px dashed var(--line); border-radius: 14px; padding: 16px 18px; background: var(--bg); }
+.theme-fresh .fr-import h3 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
