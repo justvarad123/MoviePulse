@@ -50,6 +50,13 @@
       "when": 1796738206313,
       "tag": "0006_growth_tests",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796739491999,
+      "tag": "0007_actor_intelligence",
+      "breakpoints": true
     }
   ]
 }

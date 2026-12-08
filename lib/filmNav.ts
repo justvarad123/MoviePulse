@@ -3,7 +3,7 @@ export type NavItem = { slug: string; label: string };
 export type NavGroup = { key: string; label: string; items: NavItem[] };
 
 export const FILM_GROUPS: NavGroup[] = [
-  { key: "overview", label: "Overview", items: [{ slug: "", label: "Overview" }] },
+  { key: "overview", label: "Overview", items: [{ slug: "", label: "Overview" }, { slug: "cast", label: "Cast pull" }] },
   { key: "money", label: "Money", items: [{ slug: "money", label: "Profit & budget" }] },
   {
     key: "marketing", label: "Marketing", items: [

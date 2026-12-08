@@ -21,11 +21,14 @@ type EntitiesResponse = { entities?: Record<string, { sitelinks?: Record<string,
 
 export type WikiArticles = { wikidataId: string; articles: Partial<Record<WikiLang, string>> };
 
-/** The film's Wikidata item and its article title in each supported Wikipedia, or null. */
-export async function findArticles(tmdbId: number): Promise<WikiArticles | null> {
+/**
+ * The Wikidata item and its article title in each supported Wikipedia, or null. Films match on
+ * TMDB movie id (P4947), people on TMDB person id (P4985).
+ */
+export async function findArticles(tmdbId: number, property: "P4947" | "P4985" = "P4947"): Promise<WikiArticles | null> {
   const search = new URL(env.WIKIDATA_BASE_URL);
   search.search = new URLSearchParams({
-    action: "query", list: "search", srsearch: `haswbstatement:P4947=${tmdbId}`, srlimit: "1", format: "json", formatversion: "2",
+    action: "query", list: "search", srsearch: `haswbstatement:${property}=${tmdbId}`, srlimit: "1", format: "json", formatversion: "2",
   }).toString();
   const s = await getJson<SearchResponse>(search.toString(), { source: "Wikidata", headers: headers() });
   const qid = s.query?.search?.[0]?.title;

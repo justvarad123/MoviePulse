@@ -57,6 +57,8 @@ export function cityOpportunityScore(e: CityEvidence, d: CityDiagnosis, film: Fi
   if (e.igShare != null && expectedShare > 0) I += clamp((e.igShare / expectedShare - 1) * 20, -15, 15);
   if (e.languageMomentum != null) I += clamp(e.languageMomentum / 3, -10, 10);
   if (e.buzzWeekAgo != null && e.buzz != null) I += clamp((e.buzz - e.buzzWeekAgo) / 2, -10, 10);
+  // A cast with a following here is latent interest the campaign can unlock.
+  if (e.castPull != null) I += clamp((e.castPull - 40) / 4, -8, 12);
   I = clamp(I);
 
   // Conversion: do people here book once they know? Bookings vs buzz, link clicks per lakh.
@@ -90,6 +92,8 @@ export function cityOpportunityScore(e: CityEvidence, d: CityDiagnosis, film: Fi
   if (A >= 60) why.push("Large reachable audience for this film's language and genre");
   if (D >= 60) why.push("Most of that audience hasn't been reached yet");
   if (I >= 45 && D >= 40) why.push("Some interest already to build on");
+  if (e.castPull != null && e.castPull >= 60) why.push(`The cast has a strong following here (${e.castPull})`);
+  if (e.castPull != null && e.castPull < 25 && A >= 50) why.push("The cast is little known here: lead with the story, not star appeal");
   if (C >= 65) why.push("People here tend to book once they know");
   if (C < 35) why.push("Conversion has been weak here");
   return { city: e.city, tier: e.tier, score, band: score >= 55 ? "High" : score >= 35 ? "Medium" : "Low", parts, raw: r0(raw), constraints, why };

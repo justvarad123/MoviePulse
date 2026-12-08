@@ -28,6 +28,7 @@ export type CityEvidence = {
   showsShare: number | null; // % of shows/screens (theatre stats or ticket import)
   occupancyPct: number | null; // latest actual occupancy
   languageMomentum: number | null; // % week-on-week change in Wikipedia views in the city's main language
+  castPull?: number | null; // 0–100, the billed cast's following in this city (actors.ts)
 };
 
 export type FilmContext = {

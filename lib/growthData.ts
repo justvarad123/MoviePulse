@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { pullInputs } from "@/lib/pullData";
+import { castPullByCity } from "@/lib/actorData";
 import { getCampaigns, getFinancials, getTicketData, releaseFilms } from "@/lib/workspace";
 import { producerShareOfGross } from "@/lib/analytics/finance";
 import { assessDate } from "@/lib/analytics/release";
@@ -19,7 +20,9 @@ const { experiments, cityInterest } = schema;
 export async function growthInputs(userId: string, filmId: number) {
   const pull = await pullInputs(userId, filmId);
   if (!pull) return null;
-  const { fm, context, evidence, diagnosed, learned } = pull;
+  const { fm, context, diagnosed, learned } = pull;
+  const castPull = await castPullByCity(filmId, fm.film.language);
+  const evidence = pull.evidence.map((e) => ({ ...e, castPull: castPull.get(e.city) ?? null }));
   const film = fm.film;
   const today = istDay();
 
@@ -85,7 +88,7 @@ export async function growthInputs(userId: string, filmId: number) {
   const control = lead ? suggestControl(lead.e, evidence, new Set(targets.map((t) => t.d.city))) : null;
 
   return {
-    pull, film, context, cities, options, next, tests, testLearning, contributionPerTicket, share, terms: fin.terms, competition,
+    pull, evidence, castData: castPull.size > 0, film, context, cities, options, next, tests, testLearning, contributionPerTicket, share, terms: fin.terms, competition,
     strategy: lead && top ? { lead, top, control } : null, today,
   };
 }

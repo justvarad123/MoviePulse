@@ -49,6 +49,18 @@ Engines are pure and unit-tested in `lib/analytics/` (`finance`, `markets`, `opt
 
 The original design templates, which use fictional sample data, are still available at `/templates`.
 
+## Actor Intelligence (Cast pull)
+
+`/films/[id]/cast` shows where the cast has a following. The billed cast comes from TMDB credits. Each actor's Wikipedia article is matched exactly through Wikidata's TMDB person id (P4985), and the daily job stores 30 days of pageviews per language (fetched once a day per actor, even when the actor appears in several films).
+
+- **Star power** (0–100, log scale) from total views, and **following by language** from Indian-language views adjusted for each edition's approximate readership.
+- **Cast pull by city** follows each city's language mix, weighted by billing. Takeaways cover where the cast travels beyond the film's language and where it's little known.
+- **Other films** in MoviePulse with the same actor, with their Pulse and opening weekend.
+- **Star power against overlapping releases** within two weeks.
+- Cast pull feeds the Growth Engine's interest score.
+
+Logic in `lib/analytics/actors.ts` (pure, tested), data in `lib/actorData.ts`, migration `0007_actor_intelligence`.
+
 ## Growth Engine (CAGE: Cinema Audience Growth Engine)
 
 `/films/[id]/growth` builds on the Pull Engine and turns it into a decision tool. The logic is in `lib/analytics/cage.ts` (pure, unit-tested) and the data in `lib/growthData.ts`.

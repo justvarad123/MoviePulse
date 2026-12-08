@@ -52,9 +52,42 @@ const wiki = {
   9005: { qid: "Q90005", base: 15000, langs: { en: "Ranbhoomi 2", te: "రణభూమి 2", hi: "रणभूमि 2", ta: "ரணபூமி 2" } },
 };
 const langWeight = { en: 1, hi: 0.55, te: 0.8, ta: 0.7, mr: 0.6 };
+
+// Cast (fictional people). Arjun Selvam leads a Tamil film and co-stars in a Telugu one.
+const people = {
+  8001: { name: "Kabir Rathod" }, 8002: { name: "Meera Saxena" }, 8003: { name: "Vikram Joshi" },
+  8010: { name: "Arjun Selvam" }, 8011: { name: "Nila Raman" }, 8012: { name: "Prakash Iyer" },
+  8020: { name: "Siddharth Kale" }, 8021: { name: "Gauri Deshpande" },
+  8030: { name: "Rakshith Gowda" }, 8031: { name: "Anvi Shetty" },
+  8040: { name: "Ravi Varma" }, 8041: { name: "Sana Qureshi" },
+};
+const castOf = {
+  9001: [[8001, "Inspector Dev"], [8002, "Zoya"], [8003, "Bhau"]],
+  9002: [[8010, "Velu"], [8011, "Kayal"], [8012, "Jailer Ross"]],
+  9003: [[8020, "Omkar"], [8021, "Sayali"]],
+  9004: [[8030, "Manu"], [8031, "Mayura"]],
+  9005: [[8040, "Veera"], [8010, "Rudra"], [8041, "Rani"]],
+};
+// Per-language daily views: an actor's article per edition with its own weight.
+const personWiki = {
+  8001: { qid: "Q80001", base: 12000, langs: { en: ["Kabir Rathod", 1], hi: ["कबीर राठौड़", 0.5] } },
+  8002: { qid: "Q80002", base: 4000, langs: { en: ["Meera Saxena", 1], hi: ["मीरा सक्सेना", 0.4] } },
+  8010: { qid: "Q80010", base: 9000, langs: { en: ["Arjun Selvam", 1], ta: ["அர்ஜுன் செல்வம்", 0.75], te: ["అర్జున్ సెల్వం", 0.35], hi: ["अर्जुन सेल्वम", 0.08] } },
+  8011: { qid: "Q80011", base: 2500, langs: { en: ["Nila Raman", 1], ta: ["நிலா ராமன்", 0.5], ml: ["നില രാമൻ", 0.3] } },
+  8020: { qid: "Q80020", base: 1800, langs: { en: ["Siddharth Kale", 1], mr: ["सिद्धार्थ काळे", 0.9] } },
+  8030: { qid: "Q80030", base: 2200, langs: { en: ["Rakshith Gowda", 1], kn: ["ರಕ್ಷಿತ್ ಗೌಡ", 0.7] } },
+  8040: { qid: "Q80040", base: 14000, langs: { en: ["Ravi Varma", 1], te: ["రవి వర్మ", 0.8], hi: ["रवि वर्मा", 0.2] } },
+  8041: { qid: "Q80041", base: 7000, langs: { en: ["Sana Qureshi", 1], hi: ["सना क़ुरैशी", 0.7] } },
+};
+
 const byQid = new Map(Object.entries(wiki).map(([id, w]) => [w.qid, w]));
 const byArticle = new Map();
 for (const w of Object.values(wiki)) for (const [l, t] of Object.entries(w.langs)) byArticle.set(`${l}:${t.replaceAll(" ", "_")}`, { w, l });
+for (const pw of Object.values(personWiki)) {
+  const w = { qid: pw.qid, base: pw.base, langs: Object.fromEntries(Object.entries(pw.langs).map(([l, [t]]) => [l, t])), weights: Object.fromEntries(Object.entries(pw.langs).map(([l, [, x]]) => [l, x])) };
+  byQid.set(pw.qid, w);
+  for (const [l, t] of Object.entries(w.langs)) byArticle.set(`${l}:${t.replaceAll(" ", "_")}`, { w, l });
+}
 
 // Instagram: one fictional business account.
 const IG = { userId: "17841400000000001", username: "dhuaan.film", followers: 48_200 };
@@ -121,6 +154,7 @@ const server = http.createServer(async (req, res) => {
         { key: f.video, site: "YouTube", type: "Trailer", official: true, published_at: "2026-11-01T00:00:00Z", name: "Official Trailer" },
       ] : [] },
       release_dates: { results: [{ iso_3166_1: "IN", release_dates: [{ release_date: f.release + "T00:00:00.000Z", type: 3 }] }] },
+      credits: { cast: (castOf[f.id] ?? []).map(([pid, character], order) => ({ id: pid, name: people[pid].name, character, order, profile_path: null, known_for_department: "Acting" })) },
     });
   }
 
@@ -149,8 +183,9 @@ const server = http.createServer(async (req, res) => {
   if (p === "/wikidata") {
     const action = url.searchParams.get("action");
     if (action === "query") {
-      const m2 = /P4947=(\d+)/.exec(url.searchParams.get("srsearch") ?? "");
-      const w = m2 ? wiki[m2[1]] : null;
+      const q = url.searchParams.get("srsearch") ?? "";
+      const m2 = /P4947=(\d+)/.exec(q), m3 = /P4985=(\d+)/.exec(q);
+      const w = m2 ? wiki[m2[1]] : m3 ? personWiki[m3[1]] : null;
       return send(res, 200, { query: { search: w ? [{ title: w.qid }] : [] } });
     }
     if (action === "wbgetentities") {
@@ -170,7 +205,7 @@ const server = http.createServer(async (req, res) => {
     for (let d = toDate(pv[3]); d <= toDate(pv[4]); d = new Date(d.getTime() + 86_400_000)) {
       const age = Math.round((Date.now() - d.getTime()) / 86_400_000);
       // Interest climbs towards release: newer days are higher, with a weekend bump.
-      const views = Math.round(hit.w.base * (langWeight[hit.l] ?? 0.5) * (1 + (30 - Math.min(30, age)) / 25) * (d.getUTCDay() % 6 === 0 ? 1.25 : 1));
+      const views = Math.round(hit.w.base * (hit.w.weights?.[hit.l] ?? langWeight[hit.l] ?? 0.5) * (1 + (30 - Math.min(30, age)) / 25) * (d.getUTCDay() % 6 === 0 ? 1.25 : 1));
       items.push({ project: `${hit.l}.wikipedia`, article: pv[2], granularity: "daily", timestamp: d.toISOString().slice(0, 10).replaceAll("-", "") + "00", access: "all-access", agent: "user", views });
     }
     return send(res, 200, { items });

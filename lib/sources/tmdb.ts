@@ -1,4 +1,5 @@
 import { env } from "@/lib/env";
+import { topCast, type CastMember } from "@/lib/analytics/actors";
 import { getJson, SourceError } from "./http";
 
 // Languages tracked by default: Hindi, Tamil, Telugu, Malayalam, Kannada, Marathi, Bengali, Punjabi.
@@ -57,16 +58,20 @@ type Details = {
   genres: { name: string }[];
   videos?: { results: Video[] };
   release_dates?: { results: { iso_3166_1: string; release_dates: { release_date: string; type: number }[] }[] };
+  credits?: { cast: { id: number; name: string; character: string | null; order: number; profile_path: string | null; known_for_department?: string }[] };
 };
+
+export type { CastMember } from "@/lib/analytics/actors";
 
 export type MovieDetails = {
   tmdbId: number; title: string; originalTitle: string; language: string; overview: string;
   releaseDate: string | null; posterPath: string | null; backdropPath: string | null; genres: string[];
   trailerYoutubeId: string | null;
+  cast: CastMember[];
 };
 
 export async function getMovie(tmdbId: number): Promise<MovieDetails> {
-  const d = await request<Details>(`/movie/${tmdbId}`, { append_to_response: "videos,release_dates", language: "en-US" });
+  const d = await request<Details>(`/movie/${tmdbId}`, { append_to_response: "videos,release_dates,credits", language: "en-US" });
   return {
     tmdbId: d.id,
     title: d.title,
@@ -78,6 +83,7 @@ export async function getMovie(tmdbId: number): Promise<MovieDetails> {
     backdropPath: d.backdrop_path,
     genres: d.genres.map((g) => g.name),
     trailerYoutubeId: pickTrailer(d.videos?.results ?? []),
+    cast: topCast(d.credits?.cast ?? []),
   };
 }
 
@@ -94,3 +100,4 @@ export function pickTrailer(videos: Video[]): string | null {
   const best = yt.filter((v) => rank(v) >= 10).sort((a, b) => rank(b) - rank(a) || b.published_at.localeCompare(a.published_at))[0];
   return best?.key ?? null;
 }
+

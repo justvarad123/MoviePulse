@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, isNull, lt, or, sql, inArray } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { env } from "@/lib/env";
-import { getMovie, discoverUpcoming, type MovieDetails } from "@/lib/sources/tmdb";
+import { getMovie, discoverUpcoming, type CastMember, type MovieDetails } from "@/lib/sources/tmdb";
 import { getVideoStats, getComments, type VideoStats } from "@/lib/sources/youtube";
 import { fetchTrends } from "@/lib/sources/trends";
 import { findArticles, pageviews, WIKI_LANGS, type WikiLang } from "@/lib/sources/wikipedia";
@@ -14,7 +14,7 @@ import { pulseScore, viewsPerDay } from "@/lib/analytics/scoring";
 import { forecastOpening, calibrate, openingWeekendDays, type Calibration } from "@/lib/analytics/forecast";
 import { istDay, addDays } from "@/lib/time";
 
-const { films, snapshots, cityInterest, trailerReactions, boxOffice, jobRuns, wikiPageviews } = schema;
+const { films, snapshots, cityInterest, trailerReactions, boxOffice, jobRuns, wikiPageviews, actors, filmCast, actorPageviews } = schema;
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 300);
 
@@ -32,7 +32,42 @@ export async function upsertFilmFromTmdb(d: MovieDetails) {
       set: { ...values, trailerYoutubeId: sql`coalesce(${d.trailerYoutubeId}, ${films.trailerYoutubeId})` },
     })
     .returning();
+  if (d.cast?.length) await saveCast(row.id, d.cast);
   return row;
+}
+
+/** Store the billed cast (replacing the previous list) and make sure each actor exists. */
+export async function saveCast(filmId: number, cast: CastMember[]) {
+  const rows = await db.insert(actors).values(cast.map((c) => ({ tmdbId: c.tmdbId, name: c.name, profilePath: c.profilePath })))
+    .onConflictDoUpdate({ target: actors.tmdbId, set: { name: sql`excluded.name`, profilePath: sql`excluded.profile_path` } })
+    .returning({ id: actors.id, tmdbId: actors.tmdbId });
+  const idOf = new Map(rows.map((r) => [r.tmdbId, r.id]));
+  await db.delete(filmCast).where(eq(filmCast.filmId, filmId));
+  await db.insert(filmCast).values(cast.map((c) => ({ filmId, actorId: idOf.get(c.tmdbId)!, billing: c.billing, character: c.character })))
+    .onConflictDoNothing();
+}
+
+/**
+ * Wikipedia attention per language for the film's top-billed actors. An actor shared by several
+ * films is fetched once a day; the first fetch back-fills 30 days.
+ */
+export async function refreshActorWikipedia(filmId: number, today: string, top = 4) {
+  const cast = await db.select({ a: actors }).from(filmCast).innerJoin(actors, eq(actors.id, filmCast.actorId))
+    .where(and(eq(filmCast.filmId, filmId), lt(filmCast.billing, top)));
+  const yesterday = addDays(today, -1);
+  for (const { a } of cast) {
+    if (a.wikiCheckedDay === today) continue;
+    const found = await findArticles(a.tmdbId, "P4985");
+    await db.update(actors).set({ wikidataId: found?.wikidataId ?? null, wikiArticles: found?.articles ?? {}, wikiCheckedDay: today }).where(eq(actors.id, a.id));
+    if (!found) continue;
+    const [have] = await db.select({ n: sql<number>`count(*)::int` }).from(actorPageviews).where(eq(actorPageviews.actorId, a.id));
+    const from = addDays(yesterday, have.n > 0 ? -6 : -29);
+    for (const lang of WIKI_LANGS.filter((l) => found.articles[l]) as WikiLang[]) {
+      const days = await pageviews(lang, found.articles[lang]!, from, yesterday);
+      if (days.length) await db.insert(actorPageviews).values(days.map((d) => ({ actorId: a.id, lang, day: d.day, views: d.views })))
+        .onConflictDoUpdate({ target: [actorPageviews.actorId, actorPageviews.lang, actorPageviews.day], set: { views: sql`excluded.views` } });
+    }
+  }
 }
 
 /** Learn how far off the model has been, from films with entered opening-weekend numbers. */
@@ -105,6 +140,8 @@ export async function refreshFilm(filmId: number, calibration?: Calibration): Pr
     if (env.WIKI_ENABLED === "true") {
       try { wikiViews7d = await refreshWikipedia(film.id, film.tmdbId, today); }
       catch (e) { warnings.push(`Wikipedia: ${errText(e)}`); }
+      try { await refreshActorWikipedia(film.id, today); }
+      catch (e) { warnings.push(`Wikipedia (cast): ${errText(e)}`); }
     }
 
     // 5. Pulse, using yesterday's (or older) snapshot for view growth.

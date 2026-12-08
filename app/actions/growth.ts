@@ -36,7 +36,7 @@ export async function proposeTest(_: ActionState, form: FormData): Promise<Actio
   const testCity = g.cities.find((c) => c.d.city === o.city)!;
   const exclude = new Set(g.options.map((x) => x.city));
   for (const t of g.tests) if (t.status !== "stopped") { exclude.add(t.testCity); exclude.add(t.controlCity); }
-  const control = suggestControl(testCity.e, g.pull.evidence, exclude);
+  const control = suggestControl(testCity.e, g.evidence, exclude);
   if (!control) return { error: "No similar city is free to act as a control." };
 
   const name = `${o.tactic.name} · ${o.city}`;

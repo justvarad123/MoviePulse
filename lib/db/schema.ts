@@ -432,3 +432,33 @@ export const experiments = pgTable("experiments", {
   approvedAt: timestamp("approved_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [index("experiments_user_film_idx").on(t.userId, t.filmId)]);
+
+// ---- Actor Intelligence ---------------------------------------------------------------------
+
+/** People from TMDB credits. Shared across films and producers (public data). */
+export const actors = pgTable("actors", {
+  id: serial("id").primaryKey(),
+  tmdbId: integer("tmdb_id").notNull().unique(),
+  name: text("name").notNull(),
+  profilePath: text("profile_path"),
+  wikidataId: text("wikidata_id"),
+  wikiArticles: jsonb("wiki_articles").$type<Record<string, string>>().notNull().default({}),
+  wikiCheckedDay: date("wiki_checked_day", { mode: "string" }),
+  createdAt: createdAt(),
+});
+
+/** Billed cast of a film, in TMDB credit order (0 = top billing). */
+export const filmCast = pgTable("film_cast", {
+  filmId: integer("film_id").notNull().references(() => films.id, { onDelete: "cascade" }),
+  actorId: integer("actor_id").notNull().references(() => actors.id, { onDelete: "cascade" }),
+  billing: integer("billing").notNull(),
+  character: text("character"),
+}, (t) => [primaryKey({ columns: [t.filmId, t.actorId] }), index("film_cast_actor_idx").on(t.actorId)]);
+
+/** Daily human Wikipedia pageviews of an actor's article per language edition. */
+export const actorPageviews = pgTable("actor_pageviews", {
+  actorId: integer("actor_id").notNull().references(() => actors.id, { onDelete: "cascade" }),
+  lang: text("lang").notNull(),
+  day: date("day", { mode: "string" }).notNull(),
+  views: integer("views").notNull(),
+}, (t) => [primaryKey({ columns: [t.actorId, t.lang, t.day] })]);
