@@ -34,9 +34,8 @@ export async function proposeTest(_: ActionState, form: FormData): Promise<Actio
   const o = g.options.find((x) => x.tactic.id === tacticId && x.city === city && x.segment === segment);
   if (!o) return { error: "That option is no longer recommended. Reload the page." };
   const testCity = g.cities.find((c) => c.d.city === o.city)!;
-  const exclude = new Set(g.options.map((x) => x.city));
-  for (const t of g.tests) if (t.status !== "stopped") { exclude.add(t.testCity); exclude.add(t.controlCity); }
-  const control = suggestControl(testCity.e, g.evidence, exclude);
+  if (g.busyCities.has(o.city)) return { error: `${o.city} already has a test or a live campaign: two at once would blur both results.` };
+  const control = suggestControl(testCity.e, g.evidence, g.busyCities);
   if (!control) return { error: "No similar city is free to act as a control." };
 
   const name = `${o.tactic.name} · ${o.city}`;

@@ -43,6 +43,14 @@ test.describe("growth engine", () => {
     const row = page.locator("section", { has: page.getByRole("heading", { name: /Tests: did it actually work/ }) }).locator("tr", { hasText: name });
     await expect(row).toContainText(/Measuring|Waiting for data|Worked|No clear effect|Fell behind/);
 
+    // A second test in the same city would blur both results, so it's refused.
+    const city = name.split(" · ")[1];
+    const sameCity = page.locator("li.fr-option", { has: page.locator("h3", { hasText: new RegExp(`· ${city}$`) }) }).first();
+    if (await sameCity.count()) {
+      await sameCity.getByRole("button", { name: "Set up as a test" }).click();
+      await expect(sameCity.locator(".app-error")).toContainText("already has a test");
+    }
+
     await page.goto(`/films/${id}/campaigns`);
     await expect(page.getByText(name).first()).toBeVisible();
   });

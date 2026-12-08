@@ -83,13 +83,18 @@ export async function growthInputs(userId: string, filmId: number) {
   }
   const next = nextRupee(slots, { film: context, learned: learnedAll, contributionPerTicket, population: cityPopulationLakh, models: trained.models });
 
+  // A control city must have nothing running: skip cities in other tests or with approved or live campaigns.
+  const busyCities = new Set<string>();
+  for (const t of tests) if (t.status !== "stopped") { busyCities.add(t.testCity); busyCities.add(t.controlCity); }
+  for (const c of filmCampaigns) if (c.city && (c.status === "approved" || c.status === "live")) busyCities.add(normalizeCity(c.city));
+
   const lead = targets[0] ?? null;
   // Lead with the best option for the city's main audience gap, not just the cheapest win.
   const top = lead ? options.find((o) => o.city === lead.d.city && o.segment === lead.gaps[0]?.segment) ?? options.find((o) => o.city === lead.d.city) ?? null : null;
-  const control = lead ? suggestControl(lead.e, evidence, new Set(targets.map((t) => t.d.city))) : null;
+  const control = lead ? suggestControl(lead.e, evidence, busyCities) : null;
 
   return {
-    pull, evidence, castData: castPull.size > 0, trained, film, context, cities, options, next, tests, testLearning, contributionPerTicket, share, terms: fin.terms, competition,
+    pull, evidence, busyCities, castData: castPull.size > 0, trained, film, context, cities, options, next, tests, testLearning, contributionPerTicket, share, terms: fin.terms, competition,
     strategy: lead && top ? { lead, top, control } : null, today,
   };
 }
