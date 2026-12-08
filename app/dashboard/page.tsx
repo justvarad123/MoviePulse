@@ -4,6 +4,11 @@ import { listFilms, watchlistIds } from "@/lib/queries";
 import Shell from "@/components/app/Shell";
 import FilmTable, { fmtCr, fmtViews } from "@/components/app/FilmTable";
 import { formatDay } from "@/lib/time";
+import { getFinancials, getCampaigns } from "@/lib/workspace";
+import { scenarios, breakEven } from "@/lib/analytics/finance";
+import { cityOpportunities } from "@/lib/analytics/markets";
+import { getFilmDetailCached } from "@/lib/queries";
+import { cr, lakh } from "@/lib/format";
 
 export const metadata = { title: "My slate — MoviePulse" };
 export const dynamic = "force-dynamic";
@@ -20,6 +25,22 @@ export default async function DashboardPage() {
   const totalLo = withForecast.reduce((a, f) => a + f.latest!.forecastLowCr!, 0);
   const totalHi = withForecast.reduce((a, f) => a + f.latest!.forecastHighCr!, 0);
   const views = scored.reduce((a, f) => a + (f.latest!.trailerViews ?? 0), 0);
+
+  // Profit & opportunity view of the slate: this producer's own numbers for each film.
+  const money = await Promise.all(films.map(async (f) => {
+    const fin = await getFinancials(user.id, f.id);
+    const forecast = f.latest?.forecastLowCr != null ? { low: f.latest.forecastLowCr, high: f.latest.forecastHighCr! } : null;
+    const exp = fin.hasSetup ? scenarios({ costs: fin.costs, revenue: fin.revenue, terms: fin.terms, forecast, expectedLifetimeCr: fin.expectedLifetimeCr }).find((x) => x.key === "expected")! : null;
+    const be = fin.hasSetup ? breakEven(fin.costs, fin.revenue, fin.terms) : null;
+    const d = await getFilmDetailCached(f.id);
+    const grow = d ? cityOpportunities({ language: f.language, panIndia: fin.panIndia, buzz: d.cities }).filter((m) => m.segment === "grow").slice(0, 3).map((m) => m.city) : [];
+    const camps = await getCampaigns(user.id, f.id);
+    return { f, exp, be, grow, spent: camps.reduce((a, c) => a + c.spentLakh, 0), clicks: camps.reduce((a, c) => a + c.clicks, 0) };
+  }));
+  const withMoney = money.filter((m) => m.be);
+  const investment = withMoney.reduce((a, m) => a + m.be!.investmentCr, 0);
+  const expProfit = withMoney.filter((m) => m.exp?.profitCr != null).reduce((a, m) => a + m.exp!.profitCr!, 0);
+  const atRisk = withMoney.filter((m) => m.exp?.profitCr != null && m.exp.profitCr < 0);
 
   return (
     <Shell active="dashboard">
@@ -56,6 +77,36 @@ export default async function DashboardPage() {
               <span className="mp-kpi-label">Trailer views tracked</span>
               <span className="mp-kpi-value">{fmtViews(views)}</span>
               <span className="mp-kpi-note">YouTube, across your slate</span>
+            </div>
+          </section>
+
+          <section className="mp-slate" aria-labelledby="profit-h">
+            <div className="mp-section-head">
+              <h2 id="profit-h">Profit &amp; opportunity</h2>
+              <p>Your own budgets and deals for each film, the expected profit, and the big markets where buzz is still low.</p>
+            </div>
+            {withMoney.length > 0 && (
+              <p className="app-notice">
+                {cr(investment, 1)} invested across {withMoney.length} film{withMoney.length === 1 ? "" : "s"} · expected profit <b className={expProfit < 0 ? "app-neg" : ""}>{cr(expProfit)}</b>
+                {atRisk.length > 0 && <> · <span className="app-neg">{atRisk.length} below break-even in the expected case: {atRisk.map((m) => m.f.title).join(", ")}</span></>}
+              </p>
+            )}
+            <div className="app-scroll">
+              <table className="app-table app-table-compact">
+                <thead><tr><th scope="col">Film</th><th scope="col" className="num">Investment</th><th scope="col" className="num">Break-even gross</th><th scope="col" className="num">Expected profit</th><th scope="col">Low-hype cities to grow</th><th scope="col" className="num">Campaign spend · clicks</th></tr></thead>
+                <tbody>
+                  {money.map((m) => (
+                    <tr key={m.f.id}>
+                      <td><Link href={`/films/${m.f.id}/money`}>{m.f.title}</Link></td>
+                      <td className="num">{m.be ? cr(m.be.investmentCr) : <Link className="mp-bracket" href={`/films/${m.f.id}/money`}>Add budget</Link>}</td>
+                      <td className="num">{m.be ? cr(m.be.grossNeededCr) : "—"}</td>
+                      <td className={`num ${m.exp?.profitCr != null && m.exp.profitCr < 0 ? "app-neg" : ""}`}>{m.exp?.profitCr != null ? cr(m.exp.profitCr) : "—"}</td>
+                      <td>{m.grow.length ? <Link href={`/films/${m.f.id}/markets`}>{m.grow.join(", ")}</Link> : <span className="app-muted">—</span>}</td>
+                      <td className="num">{m.spent > 0 || m.clicks > 0 ? `${lakh(m.spent)} · ${m.clicks.toLocaleString("en-IN")}` : "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </section>
 

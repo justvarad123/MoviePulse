@@ -11,6 +11,8 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   serverExternalPackages: ["google-trends-api"],
+  // Ticket-sales reports are uploaded through a server action (capped at 5 MB in the action).
+  experimental: { serverActions: { bodySizeLimit: "6mb" } },
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },

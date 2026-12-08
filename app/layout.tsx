@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "@fontsource/instrument-sans/400.css";
 import "@fontsource/instrument-sans/500.css";
 import "@fontsource/instrument-sans/600.css";
@@ -17,11 +17,14 @@ import "./globals.css";
 import "./dashboard.css";
 import "./themes.css";
 import "./app.css";
+import "./fresh.css";
+
+export const viewport: Viewport = { themeColor: "#f6f6fa" };
 
 export const metadata: Metadata = {
-  title: "MoviePulse — cinema intelligence for Indian films",
+  title: "MoviePulse — profit & marketing intelligence for Indian films",
   description:
-    "Track buzz, forecast opening weekends and plan campaigns for Hindi and regional releases.",
+    "See if your film will make money, find the cities where hype is low, and spend your marketing budget where it sells tickets.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -13,7 +13,9 @@ const extras: Record<string, number> = {
   // negative
   flop: -4, disaster: -4, boring: -3, copy: -2, copied: -2, cringe: -3, bakwas: -4, bekar: -3,
   overacting: -3, waste: -3, pathetic: -4, skip: -2, remake: -1, nepotism: -2, boycott: -3,
-  faltu: -3, ghatiya: -4, bore: -3, mokka: -3, "👎": -3, "🤮": -4, "😴": -2, "🥱": -2,
+  faltu: -3, ghatiya: -4, bore: -3, mokka: -3,
+  // everyday film criticism that AFINN scores as neutral
+  average: -2, predictable: -2, cheap: -2, overhyped: -3, underwhelming: -3, outdated: -2, meh: -2, forgettable: -2, cliche: -2, clichéd: -2, "👎": -3, "🤮": -4, "😴": -2, "🥱": -2,
 };
 
 const analyzer = new Sentiment();

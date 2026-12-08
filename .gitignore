@@ -7,3 +7,6 @@ next-env.d.ts
 .DS_Store
 screenshots-tmp
 !.env.example
+playwright-report
+test-results
+e2e/.auth

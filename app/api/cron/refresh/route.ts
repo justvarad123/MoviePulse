@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { env } from "@/lib/env";
 import { refreshAll } from "@/lib/pipeline/refresh";
+import { trainAll } from "@/lib/training";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -16,7 +17,10 @@ export async function GET(req: Request) {
   }
   try {
     const result = await refreshAll({ budgetMs: 240_000 });
-    return NextResponse.json(result);
+    // Retrain on yesterday's outcomes. A training failure never fails the refresh.
+    let training: Awaited<ReturnType<typeof trainAll>> | { error: string };
+    try { training = await trainAll(); } catch (e) { console.error("training failed", e); training = { error: "Training failed" }; }
+    return NextResponse.json({ ...result, training });
   } catch (e) {
     console.error("refresh failed", e);
     return NextResponse.json({ error: "Refresh failed" }, { status: 500 });

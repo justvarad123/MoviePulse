@@ -77,3 +77,36 @@ export async function generateCampaignIdeas(brief: CampaignBrief): Promise<{ ide
   if (!parsed.success) throw new SourceError("Claude", 0, "Ideas did not match the expected format");
   return { ideas: parsed.data.ideas, model: res.model };
 }
+
+/**
+ * Ask Claude for structured output through a single forced tool call, validated with zod.
+ * Used by the trailer optimizer, partner proposals and the marketing autopilot.
+ */
+export async function askClaudeTool<T>(opts: {
+  system: string; user: string; toolName: string; description: string;
+  inputSchema: Anthropic.Tool["input_schema"]; parse: z.ZodType<T>; maxTokens?: number;
+}): Promise<{ data: T; model: string }> {
+  if (!env.ANTHROPIC_API_KEY) throw new SourceError("Claude", 0, "ANTHROPIC_API_KEY is not set");
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL ?? "https://api.anthropic.com", timeout: 90_000, maxRetries: 2 });
+  let res: Anthropic.Message;
+  try {
+    res = await client.messages.create({
+      model: env.ANTHROPIC_MODEL,
+      max_tokens: opts.maxTokens ?? 2500,
+      system: opts.system,
+      tools: [{ name: opts.toolName, description: opts.description, input_schema: opts.inputSchema }],
+      tool_choice: { type: "tool", name: opts.toolName },
+      messages: [{ role: "user", content: opts.user }],
+    });
+  } catch (e) {
+    console.error("Claude request failed", e);
+    const status = e instanceof Anthropic.APIError ? e.status ?? 0 : 0;
+    const reason = status === 401 ? "the API key was rejected" : status === 429 ? "rate limit reached, try again shortly" : status >= 500 ? "the service is busy, try again shortly" : "the request failed";
+    throw new SourceError("Claude", status, reason);
+  }
+  const block = res.content.find((b) => b.type === "tool_use");
+  if (!block || block.type !== "tool_use") throw new SourceError("Claude", 0, "No answer returned");
+  const parsed = opts.parse.safeParse(block.input);
+  if (!parsed.success) throw new SourceError("Claude", 0, "The answer did not match the expected format");
+  return { data: parsed.data, model: res.model };
+}
