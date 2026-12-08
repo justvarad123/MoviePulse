@@ -6,7 +6,7 @@ import { istDay, addDays, daysBetween } from "@/lib/time";
 import { openingWeekendDays } from "@/lib/analytics/forecast";
 import { attention, type WikiLang } from "@/lib/sources/wikipedia";
 
-const { films, snapshots, cityInterest, trailerReactions, boxOffice, campaignIdeas, watchlist, wikiPageviews } = schema;
+const { films, snapshots, cityInterest, trailerReactions, boxOffice, campaignIdeas, watchlist, wikiPageviews, redditBuzz } = schema;
 
 export type FilmCard = Awaited<ReturnType<typeof listFilms>>[number];
 
@@ -59,6 +59,9 @@ export async function getFilmDetail(id: number) {
   const [reaction] = await db.select().from(trailerReactions).where(eq(trailerReactions.filmId, id));
   const box = await db.select().from(boxOffice).where(eq(boxOffice.filmId, id)).orderBy(asc(boxOffice.day));
 
+  // Reddit chatter (Monid, beta): the latest daily aggregate.
+  const [reddit] = await db.select().from(redditBuzz).where(eq(redditBuzz.filmId, id)).orderBy(desc(redditBuzz.day)).limit(1);
+
   // Wikipedia attention by language: last 7 days vs the 7 before.
   const wikiRows = await db.select().from(wikiPageviews)
     .where(and(eq(wikiPageviews.filmId, id), gte(wikiPageviews.day, addDays(today, -16)))).orderBy(asc(wikiPageviews.day));
@@ -88,7 +91,7 @@ export async function getFilmDetail(id: number) {
   }
 
   return {
-    film, history, latest, cities, languages, wikiThrough: wikiLast, reaction: reaction ?? null, box, opening,
+    film, history, latest, cities, languages, wikiThrough: wikiLast, reddit: reddit ?? null, reaction: reaction ?? null, box, opening,
     ideas: ideas.filter((i) => i.batchId === latestBatch),
     ideasGeneratedAt: ideas[0]?.createdAt ?? null,
     daysToRelease: film.releaseDate ? daysBetween(today, film.releaseDate) : null,

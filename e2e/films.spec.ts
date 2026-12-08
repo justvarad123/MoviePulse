@@ -29,6 +29,26 @@ test.describe("releases and film overview", () => {
     expect(errors).toEqual([]);
   });
 
+  test("Reddit chatter (via Monid, beta) shows matching threads and the comment mood", async ({ page }) => {
+    await openFilm(page, "Kaalapani Express");
+    const reddit = page.locator("section", { has: page.getByRole("heading", { name: /On Reddit/ }) });
+    await expect(reddit.getByText("Beta", { exact: true })).toBeVisible();
+    // 4 search results, 1 doesn't name the film
+    await expect(reddit.locator(".fr-threads li")).toHaveCount(3);
+    await expect(reddit.getByRole("link", { name: "Kaalapani Express trailer is pure goosebumps" })).toHaveAttribute("href", /^https:\/\/www\.reddit\.com\//);
+    await expect(reddit).toContainText("3 posts");
+    await expect(reddit).toContainText("r/kollywood");
+    await expect(reddit).toContainText(/From \d+ comments on the busiest threads/);
+    await expect(reddit).toContainText("not part of the buzz score");
+  });
+
+  test("Reddit filters out posts that only share a one-word title", async ({ page }) => {
+    await openFilm(page, "Dhuaan");
+    const reddit = page.locator("section", { has: page.getByRole("heading", { name: /On Reddit/ }) });
+    await expect(reddit.locator(".fr-threads li")).toHaveCount(2);
+    await expect(reddit).not.toContainText("chimney");
+  });
+
   test("a film with no Wikipedia article says so and still has a Pulse", async ({ page }) => {
     await openFilm(page, "Mann Mayura");
     await expect(page.getByText(/No Wikipedia article is linked to this film yet/)).toBeVisible();
@@ -53,6 +73,8 @@ test.describe("releases and film overview", () => {
     await page.goto("/admin");
     await expect(page.getByText("Wikipedia pageviews")).toBeVisible();
     await expect(page.getByText("Instagram sign-in")).toBeVisible();
+    await expect(page.getByText("Reddit via Monid (beta)")).toBeVisible();
+    await expect(page.getByText(/Free tier, up to 150 calls a day/)).toBeVisible();
   });
 
   test("every film page renders without errors", async ({ page }) => {

@@ -8,6 +8,7 @@
 //   INSTAGRAM_GRAPH_URL=http://localhost:4010/instagram/graph
 //   INSTAGRAM_OAUTH_URL=http://localhost:4010/instagram/oauth/authorize
 //   INSTAGRAM_TOKEN_URL=http://localhost:4010/instagram/oauth/access_token
+//   MONID_ENABLED=true MONID_API_KEY=monid_test_key MONID_BASE_URL=http://localhost:4010/monid
 import http from "node:http";
 
 const PORT = Number(process.env.MOCK_PORT ?? 4010);
@@ -65,6 +66,27 @@ const igPosts = [
   ["Meet the cast this Sunday in Pune", "FEED", 6_800, 230],
   ["Song teaser: Raat Bhar", "REELS", 19_700, 760],
 ];
+// Monid free Reddit tools: fictional threads for two films; one comments call answers async (202).
+const redditThreads = {
+  "Kaalapani Express": [
+    ["Kaalapani Express trailer is pure goosebumps", "kollywood", 1840, 312],
+    ["Kaalapani Express: is the Telugu dub coming the same day?", "tollywood", 420, 96],
+    ["Box office prediction thread: Kaalapani Express", "BollyBlindsNGossip", 260, 141],
+    ["Express delivery apps are getting worse", "india", 90, 30], // noise: doesn't name the film
+  ],
+  "Dhuaan": [
+    ["Dhuaan teaser review: the chase at 1:40 is wild", "bollywood", 990, 204],
+    ["Dhuaan song Raat Bhar on loop", "BollywoodMusic", 310, 44],
+    ["Dhuaan from my chimney again, any fix?", "HomeImprovement", 12, 9], // noise: not about the movie
+  ],
+};
+const redditComments = [
+  ["This looks amazing, can't wait for release", 120], ["Goosebumps at the interval block, blockbuster loading", 88],
+  ["Music is fire", 40], ["Looks average, story seems predictable", 22], ["The VFX looks cheap honestly", 15],
+  ["Booking first day first show", 61], ["Not sure about the lead pair", 9], ["Mass entry scene is going to be epic", 47],
+];
+const monidRuns = new Map();
+const monidOk = (req) => (req.headers.authorization ?? "") === "Bearer monid_test_key";
 const igToken = (t) => typeof t === "string" && t.startsWith("IGAAmock");
 
 function send(res, status, body) {
@@ -192,6 +214,45 @@ const server = http.createServer(async (req, res) => {
       }
       const totals = { reach: 182_000, views: 640_000, total_interactions: 27_400, accounts_engaged: 15_900 };
       return send(res, 200, { data: metric.split(",").filter((m) => m in totals).map((m) => ({ name: m, period: "day", total_value: { value: totals[m] } })) });
+    }
+  }
+
+  // ---- Monid ----
+  if (p.startsWith("/monid/v1/")) {
+    if (!monidOk(req)) return send(res, 401, { code: 401, message: "Unauthorized", errorCode: "UNAUTHENTICATED" });
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const j = body ? JSON.parse(body) : {};
+    if (p === "/monid/v1/inspect") {
+      const field = j.endpoint === "/free/reddit/search" ? { query: { type: "string", description: "Search terms" } } : { url: { type: "string", description: "Reddit post URL" } };
+      return send(res, 200, { provider: "sft", endpoint: j.endpoint, method: "POST", price: { type: "PER_CALL", amount: { value: 0, currency: "USD" } }, tags: ["free"], input: { body: { type: "object", properties: field, required: Object.keys(field) }, bodyType: "json" } });
+    }
+    const runGet = /^\/monid\/v1\/runs\/([\w-]+)$/.exec(p);
+    if (runGet) {
+      const r = monidRuns.get(runGet[1]);
+      if (!r) return send(res, 404, { code: 404, message: "Not found", errorCode: "NOT_FOUND" });
+      r.polls++;
+      return send(res, 200, r.polls >= 1 ? r.final : { runId: runGet[1], status: "RUNNING" });
+    }
+    if (p === "/monid/v1/run") {
+      if (j.maxCost !== 0) return send(res, 400, { code: 400, message: "test server only runs free endpoints", errorCode: "BAD_REQUEST" });
+      const runId = `run_${Math.random().toString(36).slice(2, 10)}`;
+      const done = (output, httpStatus = 200) => ({ runId, provider: "sft", endpoint: j.endpoint, status: "COMPLETED", output, providerResponse: { httpStatus } });
+      if (j.endpoint === "/free/reddit/search") {
+        const q = String(j.input?.body?.query ?? "").replaceAll('"', "").trim().toLowerCase();
+        const film = Object.keys(redditThreads).find((t) => t.toLowerCase() === q);
+        if (!film) return send(res, 404, done({ error: "No posts found" }, 404));
+        return send(res, 200, done({ posts: redditThreads[film].map(([title, sub, likes, comments], i) => ({
+          id: `t3_${film.length}${i}`, url: `https://www.reddit.com/r/${sub}/comments/mock${film.length}${i}/`, title, subreddit: sub, author: "someone", text: "",
+          likes, comments, postedAt: new Date(Date.now() - (i + 1) * 3 * 86_400_000).toISOString(),
+        })) }));
+      }
+      if (j.endpoint === "/free/reddit/comments") {
+        const out = done({ comments: redditComments.map(([text, likes], i) => ({ id: `c${i}`, author: "someone", text, likes, replies: 0, depth: 0 })) });
+        if (String(j.input?.body?.url ?? "").endsWith("0/")) { monidRuns.set(runId, { polls: 0, final: out }); return send(res, 202, { runId, provider: "sft", endpoint: j.endpoint, status: "READY" }); }
+        return send(res, 200, out);
+      }
+      return send(res, 404, { code: 404, message: "Endpoint not found for provider", errorCode: "NOT_FOUND" });
     }
   }
 

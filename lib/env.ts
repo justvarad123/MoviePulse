@@ -18,6 +18,13 @@ const schema = z.object({
   TRENDS_ENABLED: z.enum(["true", "false"]).default("true"),
   WIKI_ENABLED: z.enum(["true", "false"]).default("true"),
 
+  // Monid (optional, beta): free public Reddit posts and comments. Off unless switched on.
+  MONID_ENABLED: z.enum(["true", "false"]).default("false"),
+  MONID_API_KEY: z.string().optional(),
+  MONID_BASE_URL: z.string().url().default("https://api.monid.ai"),
+  // Monid's free tier allows 200 social calls a day per workspace (reset 00:00 UTC). Stay under it.
+  MONID_DAILY_CALLS: z.coerce.number().int().min(1).max(200).default(150),
+
   // Instagram (Business Login for Instagram). Without an app, producers can paste a token.
   INSTAGRAM_APP_ID: z.string().optional(),
   INSTAGRAM_APP_SECRET: z.string().optional(),

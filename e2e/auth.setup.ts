@@ -15,6 +15,10 @@ setup("daily refresh collects data from every source", async ({ request }) => {
   const body = await res.json();
   expect(body.refreshed).toBe(5);
   expect(body.detail.failed).toEqual([]);
+  // Reddit through the mock Monid: films in the release window, inside the daily call budget
+  expect(body.detail.reddit.failed).toBe(0);
+  expect(body.detail.reddit.synced).toBeGreaterThanOrEqual(2);
+  expect(body.detail.reddit.callsToday).toBeLessThanOrEqual(150);
 });
 
 setup("sign up admin and producer", async ({ page, browser }) => {

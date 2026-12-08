@@ -9,6 +9,8 @@ describe("sentiment", () => {
     expect(classify("This looks amazing, blockbuster loading")).toBe("positive");
     expect(classify("zabardast trailer 🔥🔥")).toBe("positive");
     expect(classify("bakwas copy of a Korean film, flop")).toBe("negative");
+    expect(classify("Looks average, story seems predictable")).toBe("negative");
+    expect(classify("The VFX looks cheap honestly")).toBe("negative");
     expect(classify("release date kab hai")).toBe("neutral");
   });
   it("returns percentages that add to 100", () => {

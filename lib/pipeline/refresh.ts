@@ -7,6 +7,7 @@ import { getVideoStats, getComments, type VideoStats } from "@/lib/sources/youtu
 import { fetchTrends } from "@/lib/sources/trends";
 import { findArticles, pageviews, WIKI_LANGS, type WikiLang } from "@/lib/sources/wikipedia";
 import { syncAllInstagram } from "@/lib/pipeline/social";
+import { syncReddit } from "@/lib/pipeline/reddit";
 import { sentimentSplit } from "@/lib/analytics/sentiment";
 import { reactionCurve } from "@/lib/analytics/reaction";
 import { pulseScore, viewsPerDay } from "@/lib/analytics/scoring";
@@ -219,6 +220,12 @@ export async function refreshAll({ budgetMs = 240_000, discover = true } = {}) {
     if (Date.now() - started < budgetMs) {
       try { detail.instagram = await syncAllInstagram({ deadline: started + budgetMs }); }
       catch (e) { detail.instagramError = errText(e); }
+    }
+
+    // Reddit chatter through Monid's free tier (optional; does nothing unless enabled).
+    if (Date.now() - started < budgetMs) {
+      try { detail.reddit = await syncReddit({ deadline: started + budgetMs }); }
+      catch (e) { detail.redditError = errText(e); }
     }
 
     detail.refreshed = results.length;

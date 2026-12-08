@@ -16,6 +16,7 @@ import { formatDay, istDay } from "@/lib/time";
 import { env } from "@/lib/env";
 import { cr, num } from "@/lib/format";
 import { LANGUAGE_NAMES } from "@/lib/sources/tmdb";
+import { monidEnabled } from "@/lib/sources/monid";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,8 @@ export default async function FilmPage({ params }: { params: Promise<{ id: strin
   if (!Number.isInteger(id) || id <= 0) notFound();
   const d = await getFilmDetail(id);
   if (!d) notFound();
-  const { film, latest, history, cities, languages, wikiThrough, reaction, box, opening, ideas } = d;
+  const { film, latest, history, cities, languages, wikiThrough, reddit, reaction, box, opening, ideas } = d;
+  const showReddit = monidEnabled() || !!reddit;
   const maxLang = Math.max(1, ...languages.map((l) => l.views7d));
   const isAdmin = user.role === "admin";
   const weekAgo = history.length > 7 ? history[history.length - 8] : null;
@@ -152,6 +154,43 @@ export default async function FilmPage({ params }: { params: Promise<{ id: strin
           ) : (
             <p className="app-empty">{film.wikidataId ? "The film's Wikipedia pages have no views recorded yet." : "No Wikipedia article is linked to this film yet. New releases usually get one a few weeks before release."}</p>
           )}
+        </section>
+      )}
+
+      {latest && showReddit && (
+        <section className="mp-campaign" aria-labelledby="reddit-h">
+          <div className="mp-section-head">
+            <h2 id="reddit-h">On Reddit <span className="fr-beta">Beta</span></h2>
+            <p>Posts about the film in the last month and how the comments on the busiest threads lean. Reddit skews urban and English-speaking, so read it next to YouTube, not instead of it.</p>
+          </div>
+          {reddit && reddit.posts > 0 ? (
+            <div className="mp-spot-grid app-grid-2-1">
+              <div className="mp-panel">
+                <h3>Busiest threads</h3>
+                <ul className="fr-threads">
+                  {reddit.threads.map((t) => (
+                    <li key={t.url || t.title}>
+                      {t.url ? <a href={t.url} target="_blank" rel="noreferrer">{t.title}</a> : <span>{t.title}</span>}
+                      <span className="meta">r/{t.subreddit} · {num(t.likes)} upvotes · {num(t.comments)} comments</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="mp-panel">
+                <h3>{num(reddit.posts)} posts · {num(reddit.comments)} comments</h3>
+                {reddit.sentimentPos != null ? (
+                  <>
+                    <SentimentBar positive={reddit.sentimentPos} neutral={reddit.sentimentNeu!} negative={reddit.sentimentNeg!} />
+                    <p className="mp-note">From {num(reddit.commentsSampled)} comments on the busiest threads.</p>
+                  </>
+                ) : <p className="app-empty">Not enough comments to read the mood yet.</p>}
+                {reddit.subreddits.length > 0 && <p className="mp-note">Most active: {reddit.subreddits.map((s) => `r/${s.name}`).join(", ")}</p>}
+              </div>
+            </div>
+          ) : (
+            <p className="app-empty">{reddit ? "No Reddit posts about this film in the last month." : "Reddit chatter appears after the next daily refresh."}</p>
+          )}
+          <p className="fr-source">Public Reddit posts via Monid&apos;s free tier, updated daily{reddit ? ` (last ${formatDay(reddit.day)})` : ""}. Beta: not part of the buzz score.</p>
         </section>
       )}
 

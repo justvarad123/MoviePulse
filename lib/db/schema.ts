@@ -345,3 +345,30 @@ export const socialSnapshots = pgTable("social_snapshots", {
 }, (t) => [primaryKey({ columns: [t.accountId, t.day] })]);
 
 export type SocialAccount = typeof socialAccounts.$inferSelect;
+
+// ---- Reddit chatter via Monid (optional, beta) -------------------------------------------
+// Aggregates only: counts, sentiment split and the top threads (title, link, scores). No
+// usernames or comment text are stored.
+
+export type RedditThread = { title: string; url: string; subreddit: string; likes: number; comments: number; postedAt: string | null };
+
+export const redditBuzz = pgTable("reddit_buzz", {
+  filmId: integer("film_id").notNull().references(() => films.id, { onDelete: "cascade" }),
+  day: date("day", { mode: "string" }).notNull(),
+  posts: integer("posts").notNull(), // matching posts in the last month
+  comments: integer("comments").notNull(), // total comments on those posts
+  likes: integer("likes").notNull(), // total score on those posts
+  sentimentPos: real("sentiment_pos"),
+  sentimentNeu: real("sentiment_neu"),
+  sentimentNeg: real("sentiment_neg"),
+  commentsSampled: integer("comments_sampled").notNull().default(0),
+  subreddits: jsonb("subreddits").$type<{ name: string; posts: number }[]>().notNull().default([]),
+  threads: jsonb("threads").$type<RedditThread[]>().notNull().default([]),
+}, (t) => [primaryKey({ columns: [t.filmId, t.day] })]);
+
+/** Calls made to metered or rate-limited APIs, per UTC day, so the job stays inside free tiers. */
+export const apiUsage = pgTable("api_usage", {
+  day: date("day", { mode: "string" }).notNull(),
+  source: text("source").notNull(),
+  calls: integer("calls").notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.day, t.source] })]);

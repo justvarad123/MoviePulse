@@ -26,6 +26,7 @@ export const e2eEnv: Record<string, string> = {
   INSTAGRAM_GRAPH_URL: `${MOCK}/instagram/graph`,
   INSTAGRAM_OAUTH_URL: `${MOCK}/instagram/oauth/authorize`,
   INSTAGRAM_TOKEN_URL: `${MOCK}/instagram/oauth/access_token`,
+  MONID_ENABLED: "true", MONID_API_KEY: "monid_test_key", MONID_BASE_URL: `${MOCK}/monid`,
 };
 
 export default defineConfig({

@@ -308,3 +308,7 @@
 .theme-fresh .fr-confirm form { margin-top: 8px; padding: 14px; border-radius: 12px; background: var(--rose-soft); max-width: 520px; }
 .theme-fresh .fr-confirm p { margin: 0 0 10px; font-size: 14px; color: var(--ink-2); }
 .theme-fresh .app-btn-danger { background: var(--rose); border-color: var(--rose); color: #fff; }
+.theme-fresh .fr-beta { display: inline-block; vertical-align: middle; margin-left: 8px; font-size: 12px; font-weight: 600; letter-spacing: .02em; padding: 3px 9px; border-radius: 999px; background: var(--amber-soft); color: #7a3d06; }
+.theme-fresh .fr-threads { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.theme-fresh .fr-threads li { display: grid; gap: 3px; font-size: 14.5px; line-height: 1.35; }
+.theme-fresh .fr-threads .meta { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
