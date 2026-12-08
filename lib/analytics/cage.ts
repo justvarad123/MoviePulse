@@ -46,7 +46,7 @@ export type CityOpportunityScore = {
  * have channels that reach them — and no hard constraint (no shows, a clash, a bad reception)
  * blocks the money from turning into tickets.
  */
-export function cityOpportunityScore(e: CityEvidence, d: CityDiagnosis, film: FilmContext, competition: Competition | null, expectedShare: number): CityOpportunityScore {
+export function cityOpportunityScore(e: CityEvidence, d: CityDiagnosis, film: FilmContext, competition: Competition | null, expectedShare: number, weights: Record<Key, number> = COS_WEIGHTS): CityOpportunityScore {
   const why: string[] = [];
   const A = e.potential;
   const D = clamp(d.headroom * 100);
@@ -74,7 +74,7 @@ export function cityOpportunityScore(e: CityEvidence, d: CityDiagnosis, film: Fi
   if (e.ownLanguage < 0.5) { R -= 20; why.push("Most people here watch films in another language: reach needs dubbed or subtitled assets"); }
 
   const parts = { A: r0(A), D: r0(D), I: r0(I), C: r0(C), R: r0(R) };
-  const raw = (Object.keys(COS_WEIGHTS) as Key[]).reduce((a, k) => a + COS_WEIGHTS[k] * parts[k], 0);
+  const raw = (Object.keys(COS_WEIGHTS) as Key[]).reduce((a, k) => a + weights[k] * parts[k], 0);
 
   const constraints: string[] = [];
   let mult = 1;
@@ -233,7 +233,11 @@ const METRIC: Record<Objective, string> = {
 export type ImpactInput = {
   tactic: Tactic; city: CityDiagnosis; segmentFit: number; spendLakh: number;
   daysToRelease: number | null; learned?: Learned; contributionPerTicket: number; cityPopulationLakh: number;
+  models?: TrainedModels;
 };
+
+/** Parameters learned by training.ts; absent parts fall back to the starting benchmarks. */
+export type TrainedModels = { benchmarks?: Partial<Record<string, { cpmReach: number; toTicket: number }>>; calibration?: number };
 export type Impact = {
   tickets: { low: number; mid: number; high: number }; reach: number;
   valueLakh: { low: number; mid: number; high: number }; returnPerRupee: number; assumptions: string[];
@@ -249,20 +253,23 @@ export function reachFor(spendLakh: number, cpmReach: number, audience: number) 
 const BAND = { high: [0.7, 1.35], medium: [0.55, 1.6], low: [0.4, 1.9] } as const;
 
 export function predictImpact(i: ImpactInput): Impact {
-  const b = BENCHMARKS[i.tactic.channel];
+  const trained = i.models?.benchmarks?.[i.tactic.channel];
+  const b = { ...BENCHMARKS[i.tactic.channel], ...(trained ?? {}) };
+  const cal = i.models?.calibration ?? 1;
   // Reachable audience: city population share that watches films in this language and is not
   // already aware (headroom), in people.
   const audience = Math.max(1000, i.cityPopulationLakh * 100_000 * (i.city.potential / 100) * 0.35 * i.city.headroom);
   const reach = reachFor(i.spendLakh, b.cpmReach, audience);
   const timing = i.daysToRelease == null ? 0.8 : i.daysToRelease <= 0 ? (i.tactic.window === "pre" ? 0 : 0.8) : i.daysToRelease >= i.tactic.leadDays ? 1 : 0.5;
   const learnedMult = i.learned?.multiplier ?? 1;
-  const mid = reach * b.toTicket * i.segmentFit * timing * learnedMult;
+  const mid = reach * b.toTicket * i.segmentFit * timing * learnedMult * cal;
   const [lo, hi] = BAND[i.city.confidence];
   const tickets = { low: r0(mid * lo), mid: r0(mid), high: r0(mid * hi) };
   const v = (t: number) => r1((t * i.contributionPerTicket) / 100_000);
   const valueLakh = { low: v(tickets.low), mid: v(tickets.mid), high: v(tickets.high) };
   const assumptions = [
-    `${b.label}: about ₹${b.cpmReach} to reach 1,000 people; ${(b.toTicket * 100).toFixed(2)}% of a fitting, undecided audience books`,
+    `${b.label}: about ₹${b.cpmReach} to reach 1,000 people; ${(b.toTicket * 100).toFixed(2)}% of a fitting, undecided audience books${trained ? " (trained on campaign results)" : " (starting benchmark)"}`,
+    ...(cal !== 1 ? [`Calibrated ×${cal} from measured tests`] : []),
     `Audience fit ${Math.round(i.segmentFit * 100)}%${timing < 1 ? `, timing ${Math.round(timing * 100)}%` : ""}${learnedMult !== 1 ? `, your past results ×${learnedMult}` : ""}`,
     `Each ticket is worth ₹${r0(i.contributionPerTicket)} to you after GST and the exhibitor and distributor shares`,
   ];
@@ -277,14 +284,14 @@ export type CampaignOption = {
 /** Ranked campaign options for one city: one per audience gap × tactic, best expected value first. */
 export function campaignOptions(opts: {
   city: CityDiagnosis; gaps: AudienceGap[]; film: FilmContext; learned: Map<string, Learned>;
-  contributionPerTicket: number; cityPopulationLakh: number; problem: string; perSegment?: number;
+  contributionPerTicket: number; cityPopulationLakh: number; problem: string; perSegment?: number; models?: TrainedModels;
 }): CampaignOption[] {
   const out: CampaignOption[] = [];
   for (const g of opts.gaps.filter((x) => x.status !== "engaged").slice(0, 3)) {
     const tactics = SEGMENT_TACTICS[g.segment].map((id) => PLAYBOOK.find((t) => t.id === id)!).filter((t) => t.channel !== "distribution");
     const ranked = tactics.map((t) => {
       const spend = r1(t.costLakh[opts.city.tier][0] || 0.5);
-      const impact = predictImpact({ tactic: t, city: opts.city, segmentFit: g.fit, spendLakh: spend, daysToRelease: opts.film.daysToRelease, learned: opts.learned.get(t.channel), contributionPerTicket: opts.contributionPerTicket, cityPopulationLakh: opts.cityPopulationLakh });
+      const impact = predictImpact({ tactic: t, city: opts.city, segmentFit: g.fit, spendLakh: spend, daysToRelease: opts.film.daysToRelease, learned: opts.learned.get(t.channel), contributionPerTicket: opts.contributionPerTicket, cityPopulationLakh: opts.cityPopulationLakh, models: opts.models });
       return { t, spend, impact };
     }).filter((x) => x.impact.tickets.mid > 0).sort((a, b) => b.impact.returnPerRupee - a.impact.returnPerRupee);
     for (const x of ranked.slice(0, opts.perSegment ?? 2)) {
@@ -310,9 +317,9 @@ export type NextRupee = { key: string; city: string; tactic: string; plannedLakh
  * next ₹50,000 earn the most? Reach saturates, so a slot that is already well funded earns less
  * from the next rupee than a fresh one.
  */
-export function nextRupee(slots: Slot[], opts: { incrementLakh?: number; film: FilmContext; learned: Map<string, Learned>; contributionPerTicket: number; population: (city: string) => number }): NextRupee[] {
+export function nextRupee(slots: Slot[], opts: { incrementLakh?: number; film: FilmContext; learned: Map<string, Learned>; contributionPerTicket: number; population: (city: string) => number; models?: TrainedModels }): NextRupee[] {
   const inc = opts.incrementLakh ?? 0.5;
-  const at = (s: Slot, spend: number) => predictImpact({ tactic: s.tactic, city: s.city, segmentFit: s.segmentFit, spendLakh: spend, daysToRelease: opts.film.daysToRelease, learned: opts.learned.get(s.tactic.channel), contributionPerTicket: opts.contributionPerTicket, cityPopulationLakh: opts.population(s.city.city) }).tickets.mid;
+  const at = (s: Slot, spend: number) => predictImpact({ tactic: s.tactic, city: s.city, segmentFit: s.segmentFit, spendLakh: spend, daysToRelease: opts.film.daysToRelease, learned: opts.learned.get(s.tactic.channel), contributionPerTicket: opts.contributionPerTicket, cityPopulationLakh: opts.population(s.city.city), models: opts.models }).tickets.mid;
   return slots.map((s) => {
     // A new tactic must be bought at its minimum cost: the increment only counts once it is funded.
     const min = s.tactic.costLakh[s.city.tier][0];

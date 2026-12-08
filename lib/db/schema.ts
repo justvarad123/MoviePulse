@@ -11,6 +11,9 @@ export const users = pgTable("users", {
   name: text("name").notNull(),
   passwordHash: text("password_hash").notNull(),
   role: text("role", { enum: ["admin", "producer"] }).notNull().default("producer"),
+  // Lets this producer's campaign and test results train the shared models (parameters only,
+  // pooled across at least three producers). Their own models train either way.
+  shareLearning: boolean("share_learning").notNull().default(true),
   createdAt: createdAt(),
 });
 
@@ -428,6 +431,8 @@ export const experiments = pgTable("experiments", {
   startDay: date("start_day", { mode: "string" }).notNull(),
   endDay: date("end_day", { mode: "string" }).notNull(),
   predictedTickets: jsonb("predicted_tickets").$type<{ low: number; mid: number; high: number } | null>(),
+  // City Opportunity Score parts when the test was set up: training data for the score's weights.
+  features: jsonb("features").$type<{ A: number; D: number; I: number; C: number; R: number } | null>(),
   status: text("status", { enum: ["pending", "approved", "stopped"] }).notNull().default("pending"),
   approvedAt: timestamp("approved_at", { withTimezone: true }),
   createdAt: createdAt(),
@@ -462,3 +467,22 @@ export const actorPageviews = pgTable("actor_pageviews", {
   day: date("day", { mode: "string" }).notNull(),
   views: integer("views").notNull(),
 }, (t) => [primaryKey({ columns: [t.actorId, t.lang, t.day] })]);
+
+// ---- Training --------------------------------------------------------------------------------
+
+/**
+ * Versions of trained parameters. scope "global" is pooled across producers who allow it;
+ * scope "producer" is trained on one producer's own results (userId set). One active version
+ * per (name, scope, userId); older ones are kept for rollback.
+ */
+export const modelVersions = pgTable("model_versions", {
+  id: serial("id").primaryKey(),
+  name: text("name", { enum: ["channel_benchmarks", "impact_calibration", "cos_weights"] }).notNull(),
+  scope: text("scope", { enum: ["global", "producer"] }).notNull(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+  version: integer("version").notNull(),
+  params: jsonb("params").$type<Record<string, unknown>>().notNull(),
+  metrics: jsonb("metrics").$type<{ samples: number; producers: number; before: number | null; after: number | null; improved: boolean; note: string }>().notNull(),
+  status: text("status", { enum: ["active", "rejected", "retired"] }).notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("model_versions_lookup_idx").on(t.name, t.scope, t.userId, t.status)]);

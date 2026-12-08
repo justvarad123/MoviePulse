@@ -58,7 +58,7 @@ export async function proposeTest(_: ActionState, form: FormData): Promise<Actio
     userId: user.id, filmId: p.data.filmId, campaignId: camp.id, name, segment: o.segment, channel: o.tactic.channel,
     hypothesis: `${o.tactic.name} raises ${o.objective === "Awareness" ? "search buzz" : "bookings"} among ${SEGMENT_INFO[o.segment].label.toLowerCase()} in ${o.city}.`,
     testCity: o.city, controlCity: control.city, metric: o.objective === "Ticket conversion" && g.pull.sources.tickets ? "bookings" : "buzz",
-    budgetLakh: o.spendLakh, startDay: start, endDay: end, predictedTickets: o.impact.tickets, status: "pending",
+    budgetLakh: o.spendLakh, startDay: start, endDay: end, predictedTickets: o.impact.tickets, features: testCity.cos.parts, status: "pending",
   });
   refresh(p.data.filmId);
   return { ok: `Test set up: ${o.city} vs ${control.city}. It's waiting for your approval below.` };

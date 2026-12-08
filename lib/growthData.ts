@@ -3,6 +3,7 @@ import { and, asc, desc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { pullInputs } from "@/lib/pullData";
 import { castPullByCity } from "@/lib/actorData";
+import { activeModels } from "@/lib/training";
 import { getCampaigns, getFinancials, getTicketData, releaseFilms } from "@/lib/workspace";
 import { producerShareOfGross } from "@/lib/analytics/finance";
 import { assessDate } from "@/lib/analytics/release";
@@ -21,7 +22,7 @@ export async function growthInputs(userId: string, filmId: number) {
   const pull = await pullInputs(userId, filmId);
   if (!pull) return null;
   const { fm, context, diagnosed, learned } = pull;
-  const castPull = await castPullByCity(filmId, fm.film.language);
+  const [castPull, trained] = await Promise.all([castPullByCity(filmId, fm.film.language), activeModels(userId)]);
   const evidence = pull.evidence.map((e) => ({ ...e, castPull: castPull.get(e.city) ?? null }));
   const film = fm.film;
   const today = istDay();
@@ -42,7 +43,7 @@ export async function growthInputs(userId: string, filmId: number) {
   const cities = diagnosed.map((d) => {
     const e = evidence.find((x) => x.city === d.city)!;
     const main = mainLanguage(d.city);
-    const cos = cityOpportunityScore(e, d, context, competition, expected(d.city));
+    const cos = cityOpportunityScore(e, d, context, competition, expected(d.city), trained.weights);
     const gaps = audienceGaps(e, d, context, main, expected(d.city));
     return { d, e, cos, gaps, main };
   }).sort((a, b) => b.cos.score - a.cos.score);
@@ -67,7 +68,7 @@ export async function growthInputs(userId: string, filmId: number) {
   const targets = cities.filter((c) => c.d.diagnosis !== "weak_reception" && c.d.diagnosis !== "momentum").slice(0, 4);
   const options = (targets.flatMap((c) => campaignOptions({
     city: c.d, gaps: c.gaps, film: context, learned: learnedAll, contributionPerTicket, cityPopulationLakh: cityPopulationLakh(c.d.city),
-    problem: DIAGNOSES[c.d.diagnosis].meaning,
+    problem: DIAGNOSES[c.d.diagnosis].meaning, models: trained.models,
   }))).sort((a, b) => b.impact.returnPerRupee - a.impact.returnPerRupee);
 
   // What is already planned against each option, by campaign name.
@@ -80,7 +81,7 @@ export async function growthInputs(userId: string, filmId: number) {
     const c = cities.find((x) => x.d.city === o.city)!;
     slots.push({ key, city: c.d, tactic: o.tactic, segmentFit: segmentFit(context, c.main, c.d.tier)[o.segment], plannedLakh: planned.get(key) ?? 0 });
   }
-  const next = nextRupee(slots, { film: context, learned: learnedAll, contributionPerTicket, population: cityPopulationLakh });
+  const next = nextRupee(slots, { film: context, learned: learnedAll, contributionPerTicket, population: cityPopulationLakh, models: trained.models });
 
   const lead = targets[0] ?? null;
   // Lead with the best option for the city's main audience gap, not just the cheapest win.
@@ -88,13 +89,13 @@ export async function growthInputs(userId: string, filmId: number) {
   const control = lead ? suggestControl(lead.e, evidence, new Set(targets.map((t) => t.d.city))) : null;
 
   return {
-    pull, evidence, castData: castPull.size > 0, film, context, cities, options, next, tests, testLearning, contributionPerTicket, share, terms: fin.terms, competition,
+    pull, evidence, castData: castPull.size > 0, trained, film, context, cities, options, next, tests, testLearning, contributionPerTicket, share, terms: fin.terms, competition,
     strategy: lead && top ? { lead, top, control } : null, today,
   };
 }
 
 /** Daily series per city for the two test metrics: search buzz and booked tickets. */
-async function seriesFor(userId: string, filmId: number, cities: string[]) {
+export async function seriesFor(userId: string, filmId: number, cities: string[]) {
   const want = [...new Set(cities)];
   const buzz = new Map<string, Point[]>(), bookings = new Map<string, Point[]>();
   if (!want.length) return { buzz, bookings };

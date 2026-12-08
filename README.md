@@ -49,6 +49,19 @@ Engines are pure and unit-tested in `lib/analytics/` (`finance`, `markets`, `opt
 
 The original design templates, which use fictional sample data, are still available at `/templates`.
 
+## Training (Learning)
+
+`/learning` shows how the engines learn from real outcomes. The pure fitting and evaluation code is in `lib/analytics/training.ts`, the job in `lib/training.ts`, and it runs daily after the refresh (or via "Train now").
+
+- **Channel benchmarks.** Learned from campaigns with spend, impressions and bookings, using an empirical-Bayes update from the starting values.
+- **Impact calibration.** Learned from finished booking tests, by comparing predicted with measured incremental tickets.
+- **City Opportunity Score weights.** Re-fitted from finished tests using the score parts saved when each test was set up.
+- **Promotion rule.** A new version goes live only with enough samples and if it beats the current one on leave-one-out error. Every version is kept, and earlier ones can be restored.
+- **Two scopes.** Each producer gets models trained on their own data. Shared models are pooled from producers who opt in, and use a channel only when at least 3 producers contributed to it. Only parameters are shared.
+- **Learned continuously.** Channel weights from campaigns and test wins, plus forecast calibration from entered box office, need no training run.
+
+Migration `0008_model_training`.
+
 ## Actor Intelligence (Cast pull)
 
 `/films/[id]/cast` shows where the cast has a following. The billed cast comes from TMDB credits. Each actor's Wikipedia article is matched exactly through Wikidata's TMDB person id (P4985), and the daily job stores 30 days of pageviews per language (fetched once a day per actor, even when the actor appears in several films).

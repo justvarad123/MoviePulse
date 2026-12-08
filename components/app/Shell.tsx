@@ -23,7 +23,7 @@ export default async function Shell({ children, film }: { children: React.ReactN
   }
 
   const links: [string, string, string][] = [
-    ["dashboard", "/dashboard", "My slate"], ["releases", "/releases", "All releases"], ["planner", "/planner", "Release planner"], ["partners", "/partners", "Creators & brands"],
+    ["dashboard", "/dashboard", "My slate"], ["releases", "/releases", "All releases"], ["planner", "/planner", "Release planner"], ["partners", "/partners", "Creators & brands"], ["learning", "/learning", "Learning"],
     ...(user.role === "admin" ? [["admin", "/admin", "Admin"] as [string, string, string]] : []),
   ];
   return (

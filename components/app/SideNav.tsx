@@ -9,6 +9,7 @@ const ICONS: Record<string, React.ReactNode> = {
   releases: <path d="M4 6h16v12H4zM4 10h16M8 6V4M16 6V4" />,
   planner: <path d="M5 5h14v14H5zM5 9h14M9 13h2M13 13h2M9 16h2" />,
   partners: <path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3 3-5 6-5s6 2 6 5M16 11a2.5 2.5 0 1 0 0-5M17 14c2 .5 4 2 4 5" />,
+  learning: <path d="M12 4l9 4-9 4-9-4 9-4zM7 10v5c0 1.5 2.5 3 5 3s5-1.5 5-3v-5M21 8v6" />,
   admin: <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" />,
   overview: <path d="M4 12l8-7 8 7M6 10v9h12v-9" />,
   money: <path d="M12 3v18M16 7c0-1.5-1.8-2.5-4-2.5S8 5.5 8 7.5s2 2.6 4 3 4 1.2 4 3.3-1.8 3-4 3-4-1-4-2.5" />,

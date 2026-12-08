@@ -373,3 +373,8 @@
 .theme-fresh .fr-bars b { text-align: right; font-variant-numeric: tabular-nums; }
 .theme-fresh .fr-bar { height: 8px; border-radius: 999px; background: #efeef6; overflow: hidden; }
 .theme-fresh .fr-bar span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+
+/* Learning */
+.theme-fresh .fr-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.theme-fresh .fr-grid2 caption { text-align: left; font-weight: 700; padding: 0 0 8px; }
+.theme-fresh td s { color: var(--muted); font-weight: 400; }
