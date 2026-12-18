@@ -10,3 +10,4 @@ screenshots-tmp
 playwright-report
 test-results
 e2e/.auth
+demo-capture/
