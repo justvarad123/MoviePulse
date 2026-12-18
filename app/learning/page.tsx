@@ -3,7 +3,7 @@ import Shell from "@/components/app/Shell";
 import ActionForm from "@/components/app/ActionForm";
 import { requireUser } from "@/lib/auth";
 import { db, schema } from "@/lib/db";
-import { activeModels, visibleVersions } from "@/lib/training";
+import { activeAutopsyModels, activeModels, visibleVersions } from "@/lib/training";
 import { BENCHMARKS, COS_LABELS, COS_WEIGHTS } from "@/lib/analytics/cage";
 import { MIN_PRODUCERS_POOLED, MODEL_INFO, type ModelName } from "@/lib/analytics/training";
 import { rollback, setSharing, trainNow } from "@/app/actions/training";
@@ -18,7 +18,8 @@ const pct = (v: number) => `${(v * 100).toFixed(2)}%`;
 export default async function LearningPage() {
   const user = await requireUser();
   const [{ share }] = await db.select({ share: schema.users.shareLearning }).from(schema.users).where(eq(schema.users.id, user.id));
-  const { models, weights, sources } = await activeModels(user.id);
+  const [{ models, weights, sources: campaignSources }, autopsyModels] = await Promise.all([activeModels(user.id), activeAutopsyModels(user.id)]);
+  const sources: Record<ModelName, "yours" | "shared" | "starting"> = { ...campaignSources, ...autopsyModels.sources };
   const versions = await visibleVersions(user.id);
   const { campaigns, campaignMetrics, experiments, boxOffice } = schema;
 
