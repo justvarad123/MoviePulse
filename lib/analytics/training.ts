@@ -14,6 +14,10 @@
 // The opening-weekend forecast already recalibrates from entered box office (forecast.ts).
 
 import { BENCHMARKS, COS_WEIGHTS } from "./cage";
+import {
+  fitCauseWeights, fitLegsMultiple, fitRisk, flopRisk, logLoss, precisionAt3, RISK_PRIOR,
+  type CauseFeedback, type CauseWeights, type RiskModel, type RiskSample,
+} from "./autopsy";
 
 export type ChannelKey = keyof typeof BENCHMARKS;
 export type Benchmarks = Partial<Record<string, { cpmReach: number; toTicket: number }>>;
@@ -23,6 +27,9 @@ export const MODEL_INFO = {
   channel_benchmarks: { label: "Channel benchmarks", what: "Cost to reach 1,000 people and the share who book, per channel", from: "Campaigns with spend, impressions and bookings logged", min: 3 },
   impact_calibration: { label: "Impact calibration", what: "Scales predicted extra tickets to match what tests measured", from: "Finished tests measured on bookings", min: 3 },
   cos_weights: { label: "City Opportunity Score weights", what: "How much each part of the score counts", from: "Finished tests, with the city's score saved when the test was set up", min: 8 },
+  cause_weights: { label: "Flop cause weights", what: "How much each possible cause of a flop counts in the Box Office Autopsy", from: "Autopsies where the producer confirmed or rejected the causes", min: 5 },
+  flop_risk: { label: "Flop-risk early warning", what: "How strongly each pre-release signal predicts a film losing money", from: "Autopsied films: their pre-release signals and whether they recovered their cost", min: 8 },
+  legs_multiple: { label: "Normal run length", what: "Lifetime gross ÷ opening weekend for a normal run, per language", from: "Finished theatrical runs with daily box office", min: 3 },
 } as const;
 export type ModelName = keyof typeof MODEL_INFO;
 
@@ -184,4 +191,49 @@ export function pooledOnly(rows: CampaignOutcome[]): CampaignOutcome[] {
   const who = new Map<string, Set<string>>();
   for (const r of rows) who.set(r.channel, (who.get(r.channel) ?? new Set()).add(r.userId));
   return rows.filter((r) => (who.get(r.channel)?.size ?? 0) >= MIN_PRODUCERS_POOLED);
+}
+
+// ---- 4. Flop cause weights (Box Office Autopsy) ---------------------------------------------
+
+/**
+ * Leave-one-autopsy-out: weights fitted without an autopsy should put the causes its producer
+ * confirmed into its top 3 at least as often as equal weights do.
+ */
+export function evaluateCauseWeights(fb: CauseFeedback[]): Evaluation {
+  const autopsies = new Set(fb.map((f) => f.autopsyId));
+  const producers = new Set(fb.map((f) => f.userId)).size;
+  if (autopsies.size < MODEL_INFO.cause_weights.min) return { samples: autopsies.size, producers, before: null, after: null, improved: false, note: `Needs at least ${MODEL_INFO.cause_weights.min} autopsies with confirmed or rejected causes.` };
+  const before = precisionAt3(fb, () => ({}));
+  const after = precisionAt3(fb, (id) => fitCauseWeights(fb.filter((f) => f.autopsyId !== id)));
+  return { samples: autopsies.size, producers, before, after, improved: (after ?? 0) >= (before ?? 0), note: "Share of producer-confirmed causes in each autopsy's top 3 (higher is better), leave-one-out." };
+}
+export const fitCauses = (fb: CauseFeedback[]): CauseWeights => fitCauseWeights(fb);
+
+// ---- 5. Flop-risk early warning ------------------------------------------------------------
+
+export function evaluateRisk(samples: RiskSample[]): Evaluation {
+  const producers = new Set(samples.map((s) => s.userId)).size;
+  if (samples.length < MODEL_INFO.flop_risk.min) return { samples: samples.length, producers, before: null, after: null, improved: false, note: `Needs at least ${MODEL_INFO.flop_risk.min} autopsied films.` };
+  const before = samples.reduce((a, s) => a + logLoss(flopRisk(s.features, RISK_PRIOR).probability, s.flop), 0) / samples.length;
+  const after = samples.reduce((a, s) => a + logLoss(flopRisk(s.features, fitRisk(samples.filter((x) => x.id !== s.id))).probability, s.flop), 0) / samples.length;
+  return { samples: samples.length, producers, before: round(before, 3), after: round(after, 3), improved: after <= before, note: "Average log loss of the flop probability on films left out of training (lower is better)." };
+}
+export const fitFlopRisk = (samples: RiskSample[]): RiskModel => fitRisk(samples);
+
+// ---- 6. Normal run length per language -----------------------------------------------------
+
+export type RunSample = { id: number; userId: string; language: string; multiple: number };
+
+export function fitLegs(runs: RunSample[], prior: number): Record<string, number> {
+  const langs = new Set(runs.map((r) => r.language));
+  return Object.fromEntries([...langs].map((l) => [l, fitLegsMultiple(runs.filter((r) => r.language === l), prior)]));
+}
+
+export function evaluateLegs(runs: RunSample[], prior: number): Evaluation {
+  const producers = new Set(runs.map((r) => r.userId)).size;
+  if (runs.length < MODEL_INFO.legs_multiple.min) return { samples: runs.length, producers, before: null, after: null, improved: false, note: `Needs at least ${MODEL_INFO.legs_multiple.min} finished runs.` };
+  const err = (p: number, a: number) => Math.abs(Math.log(p / a));
+  const before = median(runs.map((r) => err(prior, r.multiple)));
+  const after = median(runs.map((r) => err(fitLegs(runs.filter((x) => x.id !== r.id), prior)[r.language] ?? prior, r.multiple)));
+  return { samples: runs.length, producers, before: round(before, 3), after: round(after, 3), improved: after <= before, note: "Median error of the predicted lifetime ÷ opening multiple (log scale), leave-one-out." };
 }

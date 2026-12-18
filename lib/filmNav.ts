@@ -23,6 +23,7 @@ export const FILM_GROUPS: NavGroup[] = [
       { slug: "tickets", label: "Ticket sales" },
       { slug: "theatres", label: "Theatres" },
       { slug: "competitors", label: "Competitors" },
+      { slug: "autopsy", label: "Flop autopsy & risk" },
     ],
   },
 ];

@@ -477,7 +477,7 @@ export const actorPageviews = pgTable("actor_pageviews", {
  */
 export const modelVersions = pgTable("model_versions", {
   id: serial("id").primaryKey(),
-  name: text("name", { enum: ["channel_benchmarks", "impact_calibration", "cos_weights"] }).notNull(),
+  name: text("name", { enum: ["channel_benchmarks", "impact_calibration", "cos_weights", "cause_weights", "flop_risk", "legs_multiple"] }).notNull(),
   scope: text("scope", { enum: ["global", "producer"] }).notNull(),
   userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
   version: integer("version").notNull(),
@@ -486,3 +486,25 @@ export const modelVersions = pgTable("model_versions", {
   status: text("status", { enum: ["active", "rejected", "retired"] }).notNull(),
   createdAt: createdAt(),
 }, (t) => [index("model_versions_lookup_idx").on(t.name, t.scope, t.userId, t.status)]);
+
+// ---- Box Office Autopsy ----------------------------------------------------------------------
+
+/**
+ * One autopsy per producer and film, recomputed on demand. `features` (pre-release signals) and
+ * `isFlop` train the flop-risk model; `feedback` (producer confirms or rejects each cause) trains
+ * the cause weights; `multiple` (lifetime ÷ opening of a finished run) trains the legs multiple.
+ */
+export const filmAutopsies = pgTable("film_autopsies", {
+  id: serial("id").primaryKey(),
+  userId: owner(),
+  filmId: filmRef(),
+  language: text("language").notNull(),
+  recoveryPct: integer("recovery_pct").notNull(),
+  isFlop: boolean("is_flop").notNull(),
+  runFinished: boolean("run_finished").notNull(),
+  multiple: real("multiple"),
+  features: jsonb("features").$type<Record<string, number | null>>().notNull(),
+  causes: jsonb("causes").$type<{ key: string; strength: number; lossSharePct: number }[]>().notNull(),
+  feedback: jsonb("feedback").$type<Record<string, "confirmed" | "rejected">>().notNull().default({}),
+  computedAt: timestamp("computed_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("film_autopsies_uq").on(t.userId, t.filmId)]);

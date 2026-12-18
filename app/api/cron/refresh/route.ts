@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { env } from "@/lib/env";
 import { refreshAll } from "@/lib/pipeline/refresh";
 import { trainAll } from "@/lib/training";
+import { refreshAutopsies } from "@/lib/autopsyData";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -17,10 +18,13 @@ export async function GET(req: Request) {
   }
   try {
     const result = await refreshAll({ budgetMs: 240_000 });
+    // Re-run autopsies of released films so their outcomes reach training. Never fails the refresh.
+    let autopsies: Awaited<ReturnType<typeof refreshAutopsies>> | { error: string };
+    try { autopsies = await refreshAutopsies(); } catch (e) { console.error("autopsies failed", e); autopsies = { error: "Autopsies failed" }; }
     // Retrain on yesterday's outcomes. A training failure never fails the refresh.
     let training: Awaited<ReturnType<typeof trainAll>> | { error: string };
     try { training = await trainAll(); } catch (e) { console.error("training failed", e); training = { error: "Training failed" }; }
-    return NextResponse.json({ ...result, training });
+    return NextResponse.json({ ...result, autopsies, training });
   } catch (e) {
     console.error("refresh failed", e);
     return NextResponse.json({ error: "Refresh failed" }, { status: 500 });
