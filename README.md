@@ -208,3 +208,19 @@ Covered: the cron endpoint and its secret, sign-up/sign-in/sign-out and validati
 - Reddit comes only through Monid, optional and labelled beta. Reddit's own Data API needs written approval and a contract for commercial use, and Monid's social tools are backed by third-party scrapers, so keep it off for paying customers until Monid confirms commercial use in writing. Monid's MCP server (`https://mcp.monid.ai/v1`) is for AI agents such as Claude: connect it to explore endpoints, but the app itself calls Monid's REST API (`https://api.monid.ai/v1/run`) with the server-side key. X and ticketing data aren't included either, because those APIs are paid or closed. Booking-page visits, tickets, screens, occupancy, campaign impressions and competitor moves are entered by the team until ticketing and exhibitor data partnerships exist.
 - City market sizes, channel costs and partnership values are planning benchmarks, not measured data.
 - Set `LINK_ALLOWED_HOSTS` in production so tracking links can only redirect to ticketing sites.
+
+## Recording the product video (demo mode)
+
+Everything for recording lives behind `DEMO_MODE=true`. Without it, `/demo` and the demo sign-in return 404, and no other page or setting changes. Use it only on a separate deployment pointed at a separate database whose name contains `demo` (for example a Neon branch called `moviepulse_demo`).
+
+```bash
+export DATABASE_URL=postgres://…/moviepulse_demo DEMO_MODE=true
+npm run db:migrate
+npx tsx scripts/seed-demo.mts          # fictional films, budgets, campaigns, a finished test, a flop
+npm run build && npm start
+DEMO_BASE_URL=http://localhost:3000 npx tsx scripts/record-demo.mts demo-capture
+```
+
+- `scripts/seed-demo.mts` refuses to run without `DEMO_MODE=true` and a `demo` database. It re-creates only the demo user and the fictional films (TMDB ids 9000001+), so every take shows the same numbers.
+- `/demo` is the recording console: one-click sign-in as the demo producer and links to the eight storyboard shots (`lib/demo.ts`).
+- `scripts/record-demo.mts` signs in, opens each shot in Chrome at 1920×1080 and 2× pixel ratio, and saves full-page JPEG plates plus section positions for zooms in post. Recording styles (no scrollbars) are added by the script, not the app.
